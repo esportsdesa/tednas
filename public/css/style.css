@@ -104,10 +104,18 @@ p { margin: 0 0 .8em; }
 .gelap-teks { margin-bottom: 0; }
 .gelap-teks b { color: var(--ungu); }
 
-.kolom-poster { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 48px; align-items: center; }
+.kolom-poster { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 48px; align-items: center; }
 .poster-bingkai { transform: rotate(-1deg); border: 6px solid #fff; background: #000; }
-.poster-bingkai img { width: 100%; }
+.poster-bingkai img { width: 100%; display: block; }
+.poster-dua { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+.poster-dua .poster-kanan { transform: rotate(1.5deg); }
 .kolom-poster p { font-size: 17px; }
+.hadiah-total { margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+.hadiah-total b { display: block; font-family: 'League Gothic', sans-serif; font-size: 56px; line-height: 1; letter-spacing: 1px; color: var(--emas); font-weight: 400; }
+.hadiah { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; max-width: 420px; }
+.hadiah li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid rgba(255, 255, 255, .18); padding: 6px 0; font-size: 15px; }
+.hadiah b { color: #fff; }
+.gratis { margin-bottom: 22px; } .gratis b { color: var(--emas); }
 
 /* Bagan fase */
 .bagan { display: grid; gap: 12px; text-align: center; }
@@ -363,7 +371,10 @@ dialog h3 { color: var(--ungu-tua); margin-bottom: 8px; font-size: 18px; font-we
 @media (max-width: 900px) {
   .kolom-2 { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .kolom-poster { grid-template-columns: minmax(0, 1fr); gap: 28px; justify-items: center; text-align: center; }
-  .kolom-poster .poster-bingkai { max-width: 320px; }
+  .kolom-poster .poster-dua { width: 100%; max-width: 420px; gap: 12px; }
+  .kolom-poster .poster-bingkai { border-width: 4px; }
+  .hadiah { margin-left: auto; margin-right: auto; text-align: left; grid-template-columns: minmax(0, 1fr); max-width: 300px; }
+  .hadiah li span { white-space: nowrap; }
   .kolom-poster .tombol-baris { justify-content: center; }
   .match-daftar, .batang { grid-template-columns: minmax(0, 1fr); }
   .hero-karakter { width: 30vw; bottom: 8px; opacity: .55; }
