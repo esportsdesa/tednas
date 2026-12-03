@@ -85,20 +85,20 @@
       $('#komunitas-pita').hidden = false;
     } catch (e) { komunitas = null; }
   }
-  // Urutan 1-5 pemain inti, urutan 6 cadangan. Berkas & path disimpan per pemain supaya
+  // Urutan 1-5 pemain inti, urutan 6-7 cadangan (maksimal 2, migrasi 21). Berkas & path disimpan per pemain supaya
   // kembali ke langkah sebelumnya atau kirim ulang tidak mengulang unggahan.
-  const pemain = Array.from({ length: 6 }, () => ({ jenis: 'KTP', dok: null, ml: null, ig1: null, ig2: null, izin: null, bawah17: false, pathDok: '', pathMl: '', pathIg1: '', pathIg2: '', pathIzin: '' }));
+  const pemain = Array.from({ length: 7 }, () => ({ jenis: 'KTP', dok: null, ml: null, ig1: null, ig2: null, izin: null, bawah17: false, pathDok: '', pathMl: '', pathIg1: '', pathIg2: '', pathIzin: '' }));
   const el = { prov: $('#prov'), kab: $('#kab'), cari: $('#cari-desa'), daftar: $('#desa-daftar'), salah: $('#salah') };
   const teksPilihan = (s) => s.options[s.selectedIndex].textContent;
   const normalWa = (v) => { const w = String(v || '').replace(/\D/g, ''); return w.startsWith('08') ? '62' + w.slice(1) : w.startsWith('8') ? '62' + w : w; };
   const waNormal = () => normalWa($('#wa').value);
-  /* Pemain 1 = kapten (nomor #wa); pemain 2–6 punya isian sendiri. */
+  /* Pemain 1 = kapten (nomor #wa); pemain 2–7 punya isian sendiri. */
   const waPemain = (i) => (i === 0 ? waNormal() : normalWa($(`#wa-pemain-${i + 1}`).value));
   const waSah = (w) => /^628\d{7,12}$/.test(w);
   const namaPemain = (i) => $(`#pemain-${i + 1}`).value.trim();
-  /* Cadangan hanya ikut bila namanya diisi. */
-  const pemainAktif = () => (namaPemain(5) ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4]);
-  const labelPemain = (i) => `Pemain ${i + 1}${i === 0 ? ' (kapten)' : i === 5 ? ' (cadangan)' : ''}`;
+  /* Cadangan hanya ikut bila namanya diisi; cadangan 2 hanya bila cadangan 1 diisi (urutan rapat). */
+  const pemainAktif = () => [0, 1, 2, 3, 4, ...(namaPemain(5) ? [5] : []), ...(namaPemain(5) && namaPemain(6) ? [6] : [])];
+  const labelPemain = (i) => `Pemain ${i + 1}${i === 0 ? ' (kapten)' : i === 5 ? ' (cadangan 1)' : i === 6 ? ' (cadangan 2)' : ''}`;
 
   function galat(t) { el.salah.textContent = t || ''; el.salah.hidden = !t; }
 
@@ -139,7 +139,8 @@
       for (let i = 0; i < 5; i++) {
         if (namaPemain(i).length < 2) return `Nama ${labelPemain(i).toLowerCase()} belum diisi.`;
       }
-      if (namaPemain(5) && namaPemain(5).length < 2) return 'Nama pemain cadangan terlalu pendek.';
+      if (namaPemain(6) && !namaPemain(5)) return 'Isi pemain cadangan 1 (pemain 6) dulu sebelum cadangan 2.';
+      for (const i of [5, 6]) if (namaPemain(i) && namaPemain(i).length < 2) return `Nama ${labelPemain(i).toLowerCase()} terlalu pendek.`;
       const nama = pemainAktif().map((i) => namaPemain(i).toLowerCase());
       if (new Set(nama).size !== nama.length) return 'Ada nama pemain yang sama. Cek lagi ya.';
       if (!waSah(waNormal())) return 'Nomor WA kapten belum benar. Contoh: 081234567890.';

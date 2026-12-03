@@ -44,7 +44,7 @@
       'Bersedia mematuhi seluruh peraturan turnamen.',
       'Setiap pemain wajib mengikuti (follow) akun Instagram @esportsdesa.official dan @ditjen_ppdt.']],
     ['B. Kriteria Tim', [
-      'Terdiri atas 5 pemain inti dan maksimal 1 pemain cadangan.',
+      'Terdiri atas 5 pemain inti dan maksimal 2 pemain cadangan.',
       'Seluruh anggota tim berdomisili di desa, setiap desa boleh mengirimkan lebih dari satu tim.',
       'Pemain dalam satu tim diperbolehkan berasal dari gabungan beberapa desa.',
       'Setiap pemain hanya boleh terdaftar pada 1 tim.',

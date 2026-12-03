@@ -434,6 +434,7 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .pb-hapus { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; color: var(--merah); margin: 4px 0 10px; }
 .pb-baru { border-top: 2px solid var(--magenta); }
 .pb-baru legend { color: var(--magenta); }
+.pb-ganti-buka { display: block; margin-top: 8px; }
 
 /* Migrasi 16: WA tiap pemain di samping nama + bukti twibbon 1 per tim + halaman pembuat twibbon */
 .pemain-wa { display: grid; grid-template-columns: 3fr 2fr; gap: 0 12px; }

@@ -664,7 +664,7 @@ function tulisTim(ss, t) {
   shTim.getRange(baris, KEPALA_TIM.indexOf("Status") + 1).setBackground(null);
 
   var isi = pemain.map(function (p) {
-    return [t.kode, t.nama_tim, String(p.urutan), p.urutan === 1 ? "Kapten" : p.urutan === 6 ? "Cadangan" : "Pemain",
+    return [t.kode, t.nama_tim, String(p.urutan), p.urutan === 1 ? "Kapten" : p.urutan >= 6 ? "Cadangan" : "Pemain",
       p.nama, p.urutan === 1 ? (p.wa || t.wa_kapten || "") : (p.wa || ""),
       p.dokumen_jenis, tautan(p.dokumen_path), tautan(p.profil_ml_path), tautan(p.follow_esports_path),
       tautan(p.follow_ppdt_path), tautan(p.izin_path)];

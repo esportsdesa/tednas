@@ -268,7 +268,7 @@
       $('#d-pemain-ai').innerHTML = aiTim(t);
       $('#d-pemain-ulang').hidden = !(DB.aiAda && t.ai);
       $('#d-pemain-isi').innerHTML = t.pemain.map((p) => `<div class="baris-pemain">
-        <div><b>${esc(p.nama)}</b><small>Pemain ${p.urutan}${p.urutan === 1 ? ' (kapten)' : p.urutan === 6 ? ' (cadangan)' : ''}</small></div>
+        <div><b>${esc(p.nama)}</b><small>${esc(SARAN.labelPemain(p.urutan))}</small></div>
         <div class="aksi-sel"><button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.dokumen_path)}">${esc(p.dokumen_jenis)}</button>
           <button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.profil_ml_path)}">Profil ML</button>
           ${p.follow_esports_path ? `<button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.follow_esports_path)}">Follow esportsdesa</button>` : ''}
@@ -351,7 +351,7 @@
   function infoTim(t) {
     return [`Kode: ${t.kode}`, `Nama tim: ${t.nama_tim}`, `Desa: ${t.desa}, Kec. ${t.kecamatan}`, `Kabupaten: ${t.kabupaten}`, `Provinsi: ${t.provinsi}`,
       `WhatsApp kapten: +${t.wa_kapten}`, `Status: ${t.status}`, `Mendaftar: ${U.tanggal(t.created_at)}`, '', 'Pemain:',
-      ...t.pemain.map((p) => `${p.urutan}. ${p.nama}${p.urutan === 1 ? ' (kapten)' : p.urutan === 6 ? ' (cadangan)' : ''}, identitas ${p.dokumen_jenis}`)].join('\r\n');
+      ...t.pemain.map((p) => `${p.urutan}. ${p.nama}${p.urutan === 1 ? ' (kapten)' : p.urutan === 6 ? ' (cadangan 1)' : p.urutan === 7 ? ' (cadangan 2)' : ''}, identitas ${p.dokumen_jenis}`)].join('\r\n');
   }
 
   /* Berkas diambil 4 sekaligus; yang gagal dicatat di GAGAL.txt supaya bisa diunduh ulang. */

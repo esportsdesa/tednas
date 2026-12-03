@@ -78,6 +78,18 @@ uji("kapten sudah di grup â†’ baris ajakan grup tidak ditulis; tidak diketahui â
   assert.match(pesan(tim(), CATATAN, info("2026-11-17T01:00:00Z"), false), /Nomor kakak belum ada di grup WhatsApp peserta\. Gabung/);
 });
 
+uji("pesan ganti pemain (migrasi 22): tautan + cara; tim terverifikasi diberi tahu status kembali Menunggu", () => {
+  const tautan = "https://esportsdesa.id/perbaiki#TED-00009.tok";
+  const v = S.pesanGanti({ tim: tim({ status: "terverifikasi" }), tautan });
+  assert.match(v, /^Halo Kak Budi, kapten tim \*Tim Uji\* \(TED-00009\)/);
+  assert.ok(v.includes(tautan));
+  assert.match(v, /Ganti dengan pemain lain/);
+  assert.match(v, /status tim kembali Menunggu/);
+  const m = S.pesanGanti({ tim: tim(), tautan });
+  assert.doesNotMatch(m, /kembali Menunggu/);
+  assert.match(m, /dicek otomatis/);
+});
+
 uji("tanpa info (pemanggil lama) perilakunya tetap", () => {
   assert.equal(kasus(tim(), CATATAN, undefined), "perbaiki");
   assert.equal(kasus(tim(), KOSONG, undefined), "diproses");

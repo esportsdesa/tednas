@@ -35,6 +35,13 @@ const daftar16 = (nama, wa, desa, p, tw, captcha = "lulus") =>
 // Migrasi 19: kode tim pengajak (parameter ke-14).
 const daftar19 = (nama, wa, desa, p, tw, pengajak) =>
   `public.tednas_daftar(${q(nama)}, ${q(wa)}, '35', 'JAWA TIMUR', '35.07', 'KAB. MALANG', 'Pakis', ${q(desa)}, 'Mangliawan', ${q(JSON.stringify(p))}::jsonb, 'lulus', null, ${q(tw)}, ${pengajak == null ? "null" : pengajak.startsWith("sql:") ? pengajak.slice(4) : q(pengajak)})`;
+// Migrasi 21: sampai 2 cadangan (n pemain, WA pemain 2..n).
+const pemain21 = (awal, depan, n) => pemain(awal, n).map((x, i) => ({ ...x, ...(i ? { wa: `${depan}${i + 1}` } : {}) }));
+const cadanganBaru = (urutan, nama, awal, wa) => ({ urutan, baru: true, nama, dokumen_jenis: "KTP", wa,
+  dokumen_path: tanda(`gdrive/${id(awal + 1)}.jpg`), profil_ml_path: tanda(`gdrive/${id(awal + 2)}.png`),
+  follow_esports_path: tanda(`gdrive/${id(awal + 3)}.jpg`), follow_ppdt_path: tanda(`gdrive/${id(awal + 4)}.jpg`) });
+// Migrasi 22: pemain pengganti = isian cadangan baru dengan "ganti" sebagai ganti "baru".
+const gantiBaru = (urutan, nama, awal, wa) => { const { baru, ...x } = cadanganBaru(urutan, nama, awal, wa); return { ...x, ganti: true }; };
 const pemain16 = (awal, depan) => pemain(awal).map((x, i) => ({ ...x, ...(i ? { wa: `${depan}${i + 1}` } : {}), dokumen_jenis: i === 3 ? "SIM" : i === 4 ? "KIA" : x.dokumen_jenis }));
 const p16a = pemain16(50, "08125550100"), p16b = pemain16(51, "08125550200");
 const tw16a = tanda(`gdrive/${id(5091)}.jpg`);
@@ -892,6 +899,130 @@ do $u$ declare e json; begin
   e := (select x from json_array_elements(public.tednas_mzone_komunitas_papan((select mz from _j))) x where x->>'mzone_id' = '01957a00-0000-7000-8000-000000000003');
   assert (e->>'terverifikasi')::int = 1 and (e->>'menunggu')::int = 0, 'sesudah verifikasi: ' || e::text;
 end $u$;
+-- @@MIGRASI21@@
+
+-- 23. Pemain cadangan maksimal 2 (migrasi 21): daftar 7 pemain, 8 ditolak, tambah/hapus cadangan di slot 6/7, nomor dirapatkan
+${harusGagal(`select ${daftar19("Tim Delapan", "081255570001", "35.07.18.2001", pemain21(70, "08125557010", 8), tanda(`gdrive/${id(7091)}.jpg`), null)}`, "PEMAIN_TIDAK_LENGKAP", "anon")}
+create temp table _c (kode text, tok text);
+grant all on _c to anon;
+set role anon;
+do $u$ declare a json; begin
+  a := ${daftar19("Tim Tujuh", "081255571001", "35.07.18.2001", pemain21(71, "08125557110", 7), tanda(`gdrive/${id(7191)}.jpg`), null)};
+  insert into _c (kode) values (a->>'kode');
+end $u$;
+reset role;
+update _c set tok = public.tednas_perbaiki_token((select id from public.tednas_tim where kode = (select kode from _c)));
+do $u$ declare v_tim uuid := (select id from public.tednas_tim where kode = (select kode from _c)); begin
+  assert (select count(*) from public.tednas_pemain where tim_id = v_tim) = 7, '7 pemain tersimpan';
+  assert (select nama from public.tednas_pemain where tim_id = v_tim and urutan = 7) = 'Pemain 71-7', 'cadangan 2 di urutan 7';
+  assert (select wa from public.tednas_pemain where tim_id = v_tim and urutan = 7) = '6281255571107', 'WA cadangan 2';
+end $u$;
+set role anon;
+do $u$ declare k text := (select kode from _c); t text := (select tok from _c); v json; begin
+  v := public.tednas_ubah_tim(k, t, '[{"urutan":6,"hapus":true}]'::jsonb);
+  assert (v->>'diubah')::int = 1, 'cadangan 1 dihapus';
+  v := public.tednas_ubah_tim(k, t, ${q(JSON.stringify([cadanganBaru(7, "Cadangan Dua", 7200, "081255579901")]))}::jsonb);
+  assert (v->>'diubah')::int = 1, 'cadangan baru di slot 7';
+end $u$;
+${harusGagal(`select public.tednas_ubah_tim((select kode from _c), (select tok from _c), ${q(JSON.stringify([cadanganBaru(7, "Cadangan Lagi", 7300, "081255579902")]))}::jsonb)`, "CADANGAN_SUDAH_ADA")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _c), (select tok from _c), ${q(JSON.stringify([cadanganBaru(8, "Cadangan Tiga", 7400, "081255579903")]))}::jsonb)`, "PEMAIN_TIDAK_ADA")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _c), (select tok from _c), '[{"urutan":5,"hapus":true}]'::jsonb)`, "HANYA_CADANGAN")}
+reset role;
+do $u$ declare v_tim uuid := (select id from public.tednas_tim where kode = (select kode from _c)); begin
+  assert (select array_agg(urutan order by urutan) from public.tednas_pemain where tim_id = v_tim) = array[1,2,3,4,5,6,7], 'urutan rapat 1–7';
+  assert (select nama from public.tednas_pemain where tim_id = v_tim and urutan = 6) = 'Pemain 71-7', 'cadangan 2 lama naik ke 6';
+  assert (select nama from public.tednas_pemain where tim_id = v_tim and urutan = 7) = 'Cadangan Dua', 'cadangan baru di 7';
+end $u$;
+set role anon;
+do $u$ declare k text := (select kode from _c); t text := (select tok from _c); begin
+  perform public.tednas_ubah_tim(k, t, '[{"urutan":7,"hapus":true},{"urutan":6,"hapus":true}]'::jsonb);
+  perform public.tednas_ubah_tim(k, t, ${q(JSON.stringify([cadanganBaru(7, "Cadangan Rapat", 7500, "081255579904")]))}::jsonb);
+end $u$;
+reset role;
+do $u$ declare v_tim uuid := (select id from public.tednas_tim where kode = (select kode from _c)); begin
+  assert (select array_agg(urutan order by urutan) from public.tednas_pemain where tim_id = v_tim) = array[1,2,3,4,5,6], 'slot kosong dirapatkan';
+  assert (select nama from public.tednas_pemain where tim_id = v_tim and urutan = 6) = 'Cadangan Rapat', 'cadangan baru ke slot 6';
+end $u$;
+${harusGagal(`update public.tednas_pemain set urutan = 8 where urutan = 6 and tim_id = (select id from public.tednas_tim where kode = (select kode from _c))`, "tednas_pemain_urutan_check", "postgres")}
+-- @@MIGRASI22@@
+
+-- 24. Ganti pemain (migrasi 22): pengganti wajib lengkap, tim terverifikasi kembali Menunggu (oleh sistem), riwayat tercatat
+create temp table _g (kode text, tok text);
+grant all on _g to anon;
+set role anon;
+do $u$ declare a json; begin
+  a := ${daftar19("Tim Ganti", "081255581001", "35.07.18.2001", pemain21(81, "08125558110", 6), tanda(`gdrive/${id(8191)}.jpg`), null)};
+  insert into _g (kode) values (a->>'kode');
+end $u$;
+reset role;
+update _g set tok = public.tednas_perbaiki_token((select id from public.tednas_tim where kode = (select kode from _g)));
+-- Diverifikasi admin (bukan agen) + kunci ganda pemain 3 dari pemeriksaan AI.
+update public.tednas_tim set status = 'terverifikasi' where kode = (select kode from _g);
+insert into public.tednas_ai_kunci (tim_id, u, jenis, nilai) select id, 3, 'nik', '3507000000000081' from public.tednas_tim where kode = (select kode from _g);
+insert into public.tednas_ai_kunci (tim_id, u, jenis, nilai) select id, 2, 'nik', '3507000000000082' from public.tednas_tim where kode = (select kode from _g);
+do $u$ begin
+  assert (select status_oleh from public.tednas_tim where kode = (select kode from _g)) = 'admin', 'awal: diverifikasi admin';
+end $u$;
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), (select tok from _g), ${q(JSON.stringify([{ ...gantiBaru(3, "Pengganti Tiga", 8200, "081255589901"), follow_ppdt_path: undefined }]))}::jsonb)`, "FOLLOW_TIDAK_ADA")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), (select tok from _g), ${q(JSON.stringify([{ ...gantiBaru(3, "Pengganti Tiga", 8200, "081255589901"), wa: "" }]))}::jsonb)`, "WA_PEMAIN_TIDAK_VALID")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), (select tok from _g), ${q(JSON.stringify([gantiBaru(7, "Belum Ada", 8200, "081255589901")]))}::jsonb)`, "PEMAIN_TIDAK_ADA")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), (select tok from _g), ${q(JSON.stringify([gantiBaru(3, "X", 8200, "081255589901")]))}::jsonb)`, "PEMAIN_TIDAK_LENGKAP")}
+do $u$ begin
+  assert (select status from public.tednas_tim where kode = (select kode from _g)) = 'terverifikasi', 'penolakan tidak mengubah status';
+  assert (select count(*) from public.tednas_ganti_pemain) = 0, 'penolakan tidak tercatat';
+end $u$;
+set role anon;
+do $u$ declare k text := (select kode from _g); t text := (select tok from _g); v json; begin
+  v := public.tednas_ubah_tim(k, t, ${q(JSON.stringify([gantiBaru(3, " Pengganti Tiga ", 8200, "081255589901")]))}::jsonb);
+  assert (v->>'diganti')::int = 1, 'satu pemain diganti';
+end $u$;
+reset role;
+do $u$ declare v_tim uuid := (select id from public.tednas_tim where kode = (select kode from _g)); r record; begin
+  select * into r from public.tednas_pemain where tim_id = v_tim and urutan = 3;
+  assert r.nama = 'Pengganti Tiga', 'nama pengganti';
+  assert r.wa = '6281255589901', 'WA pengganti';
+  assert r.dokumen_path = 'gdrive/${id(8201)}.jpg', 'kartu identitas pengganti';
+  assert r.izin_path is null, 'surat izin lama dilepas';
+  assert (select count(*) from public.tednas_pemain where tim_id = v_tim) = 6, 'jumlah pemain tetap';
+  assert (select status from public.tednas_tim where id = v_tim) = 'menunggu', 'tim terverifikasi kembali menunggu';
+  assert (select status_oleh from public.tednas_tim where id = v_tim) = 'ai', 'diubah sebagai keputusan sistem (AI boleh memverifikasi lagi)';
+  assert (select perbaiki_pada from public.tednas_tim where id = v_tim) is not null, 'perbaiki_pada terisi';
+  assert not exists (select 1 from public.tednas_ai_kunci where tim_id = v_tim and u = 3), 'kunci ganda pemain lama dilepas';
+  assert exists (select 1 from public.tednas_ai_kunci where tim_id = v_tim and u = 2), 'kunci pemain lain tetap';
+  select * into r from public.tednas_ganti_pemain where tim_id = v_tim;
+  assert r.urutan = 3 and r.nama_lama = 'Pemain 81-3' and r.nama_baru = 'Pengganti Tiga', 'riwayat ganti';
+  assert r.status_sebelum = 'terverifikasi' and r.status_oleh_sebelum = 'admin', 'riwayat menyimpan status sebelumnya';
+end $u$;
+-- Berkas yang sudah dipakai pengganti tidak bisa dipakai lagi; ganti kapten mengubah nama kapten, nomor WA tim tetap.
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), (select tok from _g), ${q(JSON.stringify([gantiBaru(4, "Pakai Berkas Lama", 8200, "081255589902")]))}::jsonb)`, "DOKUMEN_TIDAK_ADA")}
+set role anon;
+do $u$ declare k text := (select kode from _g); t text := (select tok from _g); begin
+  perform public.tednas_ubah_tim(k, t, ${q(JSON.stringify([{ ...gantiBaru(1, "Kapten Baru", 8300, "081255589903"), izin_path: tanda(`gdrive/${id(8305)}.pdf`) }]))}::jsonb);
+end $u$;
+reset role;
+do $u$ declare v_tim uuid := (select id from public.tednas_tim where kode = (select kode from _g)); begin
+  assert (select nama_kapten from public.tednas_tim where id = v_tim) = 'Kapten Baru', 'nama kapten ikut berganti';
+  assert (select wa_kapten from public.tednas_tim where id = v_tim) = '6281255581001', 'WA kapten tim tetap';
+  assert (select izin_path from public.tednas_pemain where tim_id = v_tim and urutan = 1) = 'gdrive/${id(8305)}.pdf', 'surat izin pengganti tersimpan';
+  assert (select status from public.tednas_tim where id = v_tim) = 'menunggu', 'tim menunggu tetap menunggu';
+  assert (select count(*) from public.tednas_ganti_pemain where tim_id = v_tim) = 2, 'dua penggantian tercatat';
+  assert (select status_sebelum from public.tednas_ganti_pemain where tim_id = v_tim and urutan = 1) = 'menunggu', 'status sebelum ganti kedua';
+end $u$;
+-- Agen AI memeriksa tim yang mengganti pemain: lolos → terverifikasi lagi oleh AI; kunci cadangan 2 (urutan 7) ikut tersimpan.
+set role anon;
+do $u$ begin
+  perform public.tednas_ubah_tim((select kode from _g), (select tok from _g), ${q(JSON.stringify([cadanganBaru(7, "Cadangan Dua G", 8400, "081255589904")]))}::jsonb);
+end $u$;
+reset role;
+do $u$ declare v_tim uuid := (select id from public.tednas_tim where kode = (select kode from _g)); r json; begin
+  r := public.tednas_ai_simpan(${q(RAHASIA3)}, v_tim, public.tednas_ai_sidik(v_tim), 1, 'lolos', 'Semua sesuai', '{"tim":[],"pemain":[]}',
+    '[{"u":3,"nik":"nik-g3"},{"u":7,"nik":"nik-g7","ml":"ml-g7"}]', 'uji', null);
+  assert (r->>'ok')::boolean and r->>'status' = 'terverifikasi', 'pengganti lolos AI → terverifikasi lagi';
+  assert (select status_oleh from public.tednas_tim where id = v_tim) = 'ai', 'diverifikasi ulang oleh AI';
+  assert (select count(*) from public.tednas_ai_kunci where tim_id = v_tim and u = 7) = 2, 'kunci cadangan 2 (urutan 7) tersimpan';
+end $u$;
+-- Riwayat ganti hanya untuk admin.
+${harusGagal(`select count(*) from public.tednas_ganti_pemain`, "permission denied", "anon")}
 \\echo SEMUA_LULUS
 `;
 
@@ -910,13 +1041,17 @@ const migrasi17 = baca("supabase/migration-17-drive-twibbon.sql");
 const migrasi18 = baca("supabase/migration-18-komunitas-mzone.sql");
 const migrasi19 = baca("supabase/migration-19-pengajak.sql");
 const migrasi20 = baca("supabase/migration-20-community-clash.sql");
+const migrasi21 = baca("supabase/migration-21-cadangan-2.sql");
+const migrasi22 = baca("supabase/migration-22-ganti-pemain.sql");
 writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY verbose", "set client_min_messages = warning;", baca("uji/sql-tiruan-supabase.sql"), skema,
   "-- migrasi 8, 9, 10, 12, 13, 14 & 15 dua kali: harus aman dijalankan ulang", migrasi, migrasi, migrasi9, migrasi9, migrasi10, migrasi10, migrasi12, migrasi12, migrasi13, migrasi13, migrasi14, migrasi14, migrasi15, migrasi15, SQL_BANTU, uji, uji2.replace("-- @@MIGRASI13@@", () => `reset role;\n${migrasi13}`)
     .replace("-- @@MIGRASI16@@", () => `reset role;\n-- migrasi 16 dua kali (aman diulang), di atas data yang sudah ada\n${migrasi16}\n${migrasi16}`)
     .replace("-- @@MIGRASI17@@", () => `${migrasi17}\n${migrasi17}`)
     .replace("-- @@MIGRASI18@@", () => `${migrasi18}\n${migrasi18}`)
     .replace("-- @@MIGRASI19@@", () => `${migrasi19}\n${migrasi19}`)
-    .replace("-- @@MIGRASI20@@", () => `${migrasi20}\n${migrasi20}`)].join("\n")
+    .replace("-- @@MIGRASI20@@", () => `${migrasi20}\n${migrasi20}`)
+    .replace("-- @@MIGRASI21@@", () => `reset role;\n-- migrasi 21 dua kali (aman diulang)\n${migrasi21}\n${migrasi21}`)
+    .replace("-- @@MIGRASI22@@", () => `reset role;\n-- migrasi 22 dua kali (aman diulang)\n${migrasi22}\n${migrasi22}`)].join("\n")
   .replace(/^-- (\d+)\. (.*)$/gm, (_, n, t) => `\\echo LANGKAH ${n}: ${t}`));
 const NAMA = "tednas-uji-pg";
 const ssh = (cmd, input) => execFileSync("ssh", ["-o", "ConnectTimeout=15", "jot", cmd], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
@@ -927,7 +1062,7 @@ try {
   catch (e) { console.error(`GAGAL:\n${e.stdout ?? ""}\n${e.stderr ?? e.message}`); process.exitCode = 1; }
   if (keluar !== undefined) {
     if (!keluar.includes("SEMUA_LULUS")) { console.error(keluar); process.exitCode = 1; }
-    else console.log("uji SQL lulus (skema + migrasi 8–20 di Postgres 17, 22 kelompok)");
+    else console.log("uji SQL lulus (skema + migrasi 8–22 di Postgres 17, 24 kelompok)");
   }
 } finally {
   try { ssh(`docker rm -f ${NAMA} >/dev/null 2>&1; true`); } catch { /* */ }

@@ -1,7 +1,10 @@
 /* Halaman ubah data tim untuk kapten (migrasi 12 + 15). Dibuka dari tautan di pesan WhatsApp panitia:
    perbaiki#<kode tim>.<token>. Token ada di bagian # supaya tidak ikut terkirim ke server mana pun.
    Semua data bisa diubah (user 18 Nov: "biarin aja semua data bisa diedit"): nama tim, nomor WA kapten, desa, data &
-   berkas pemain, serta tambah/hapus pemain cadangan — juga setelah tim terverifikasi. Berkas diunggah ke Web App Drive
+   berkas pemain, serta tambah/hapus pemain cadangan — juga setelah tim terverifikasi.
+   Ganti pemain (migrasi 22; user 3 Des: "kadang ada juga yang mau ganti player padahal timnya sudah terverifikasi"):
+   kartu pemain → "Ganti dengan pemain lain" → isian kosong + 4 berkas wajib untuk orang penggantinya. Tim terverifikasi
+   kembali Menunggu sampai pemain pengganti dicek AI, lalu terverifikasi lagi otomatis bila semua sesuai. Berkas diunggah ke Web App Drive
    seperti saat mendaftar → tednas_ubah_tim. Agen AI lalu memeriksa ulang tim itu dengan sendirinya.
    Bila migrasi 15 belum terpasang, halaman jatuh ke mode lama (hanya pemain & berkas, tim Menunggu saja). */
 (function () {
@@ -24,8 +27,8 @@
     WA_TIDAK_VALID: 'Nomor WhatsApp kapten tidak valid. Pakai nomor HP Indonesia, contoh 0812xxxxxxx.',
     WA_SUDAH_ADA: 'Nomor WhatsApp ini sudah dipakai kapten tim lain.',
     WILAYAH_TIDAK_VALID: 'Desa tidak valid. Pilih ulang provinsi, kabupaten/kota, dan desanya (kelurahan dan DKI Jakarta tidak bisa).',
-    HANYA_CADANGAN: 'Hanya pemain cadangan yang bisa ditambah atau dihapus. Pemain inti diganti saja nama dan berkasnya.',
-    CADANGAN_SUDAH_ADA: 'Tim ini sudah punya pemain cadangan. Muat ulang halaman ini.',
+    HANYA_CADANGAN: 'Pemain inti tidak bisa dihapus. Kalau orangnya diganti, tekan "Ganti dengan pemain lain" di kartu pemain itu.',
+    CADANGAN_SUDAH_ADA: 'Slot pemain cadangan itu sudah terisi. Muat ulang halaman ini.',
     ISIAN_TIDAK_SAH: 'Belum ada yang diubah.',
     DRIVE_SIBUK: 'Server berkas sedang ramai. Tunggu sebentar lalu tekan Simpan lagi, berkas yang sudah terunggah tidak diulang.',
     DRIVE_JARINGAN: 'Koneksi terputus saat mengunggah. Tekan Simpan lagi, berkas yang sudah terunggah tidak diulang.',
@@ -45,6 +48,7 @@
 
   const [kode, token] = decodeURIComponent(location.hash.slice(1)).split('.');
   let data = null, sibuk = false, cadanganBaru = false, desaBaru = null, desaSemua = [], timTerbuka = false;
+  const gantiU = new Set(); // urutan pemain yang sedang diganti orang lain (migrasi 22)
   const berkas = {}; // berkas[urutan][kunci] = { f: File, path: '' } — path tersimpan supaya Simpan ulang tidak mengunggah lagi
   const bisaUbahTim = () => Boolean(DB.ubahAda && data && data.wa_kapten !== undefined);
   // Migrasi 16: nomor WA tiap pemain (2–6) + bukti twibbon 1 per tim. Wajib untuk tim form v2 (daftar sejak 18 Nov).
@@ -64,7 +68,7 @@
     try { data = await DB.ubahLihat(kode, token); }
     catch (e) { gagalMuat(teksGalat(e) || 'Data tim gagal dimuat. Cek koneksi lalu muat ulang halaman ini.'); return; }
     Object.keys(berkas).forEach((k) => delete berkas[k]);
-    cadanganBaru = false; desaBaru = null; timTerbuka = false; twBaru = null;
+    cadanganBaru = false; desaBaru = null; timTerbuka = false; twBaru = null; gantiU.clear();
     gambar(kabarSimpan);
   }
 
@@ -80,8 +84,9 @@
     const terverifikasi = d.status === 'terverifikasi', terkunci = terverifikasi && !bisaUbahTim();
     const nCatatan = saran.tim.length + saran.pemain.reduce((n, p) => n + p.saran.length, 0);
     let kabar, kelas = 'pb-info';
-    if (kabarSimpan) { kabar = '<b>Perubahan tersimpan.</b> Data dicek ulang otomatis, biasanya beberapa menit sampai satu jam. Buka lagi tautan ini nanti untuk melihat hasilnya.'; kelas = 'pb-ok'; }
-    else if (terverifikasi) { kabar = `<b>Tim kamu sudah TERVERIFIKASI.</b> ${terkunci ? 'Sampai jumpa di pertandingan!' : 'Kalau ada data yang perlu diubah, ubah di bawah. Setelah disimpan, data dicek ulang otomatis.'}`; kelas = 'pb-ok'; }
+    if (kabarSimpan === 'ganti') { kabar = '<b>Pemain pengganti tersimpan.</b> Berkasnya dicek otomatis, biasanya beberapa menit sampai satu jam. Selama dicek, status tim Menunggu; kalau semuanya sesuai, tim langsung terverifikasi lagi. Buka lagi tautan ini nanti untuk melihat hasilnya.'; kelas = 'pb-ok'; }
+    else if (kabarSimpan) { kabar = '<b>Perubahan tersimpan.</b> Data dicek ulang otomatis, biasanya beberapa menit sampai satu jam. Buka lagi tautan ini nanti untuk melihat hasilnya.'; kelas = 'pb-ok'; }
+    else if (terverifikasi) { kabar = `<b>Tim kamu sudah TERVERIFIKASI.</b> ${terkunci ? 'Sampai jumpa di pertandingan!' : `Kalau ada data yang perlu diubah, ubah di bawah. Setelah disimpan, data dicek ulang otomatis.${bisaUbahTim() ? ' Mau mengganti pemain dengan orang lain? Tekan <b>Ganti dengan pemain lain</b> di kartu pemain itu.' : ''}`}`; kelas = 'pb-ok'; }
     else if (ai && !ai.segar) { kabar = '<b>Perubahan sudah diterima.</b> Data sedang dicek ulang otomatis. Kalau semuanya sesuai, tim langsung terverifikasi.' + (nCatatan ? ' Catatan di bawah adalah hasil pemeriksaan sebelum perubahan.' : ''); kelas = 'pb-ok'; }
     else if (!ai || ai.akhir === 'galat') kabar = 'Berkas tim kamu sedang diperiksa. Kalau ada data yang ingin diubah, kamu tetap bisa mengubahnya di bawah.';
     else if (!nCatatan) kabar = 'Dari pemeriksaan berkas tidak ada yang perlu diperbaiki. Kalau ada data yang ingin diubah, ubah di bawah.';
@@ -115,38 +120,53 @@
       </fieldset>`);
 
     const per = new Map(saran.pemain.map((p) => [p.urutan, p.saran]));
-    const adaCadangan = d.pemain.some((p) => p.urutan === 6);
+    // Maksimal 2 cadangan (urutan 6 dan 7, migrasi 21); cadangan baru masuk ke slot kosong berikutnya.
+    const nCadangan = d.pemain.filter((p) => p.urutan >= 6).length;
     $('#pb-pemain').innerHTML = d.pemain.map((p) => {
+      if (gantiU.has(p.urutan)) return blokGanti(p);
       const s = per.get(p.urutan) || [], perlu = new Set(s.map((x) => x.kolom));
       const tanda = (k) => (perlu.has(k) ? ' perlu' : '');
       return `<fieldset class="blok-pemain pb-pemain${s.length ? ' ada-catatan' : ''}" data-u="${p.urutan}">
         <legend>${esc(SARAN.labelPemain(p.urutan))}: ${esc(p.nama)}</legend>
         ${s.length ? `<ul class="pb-saran">${s.map((x) => `<li>${esc(x.teks)}</li>`).join('')}</ul>` : '<p class="bantu">Tidak ada catatan untuk pemain ini.</p>'}
-        <details ${s.length ? 'open' : ''}><summary>${s.length ? 'Perbaiki data pemain ini' : 'Ganti data pemain ini'}</summary>
+        <details ${s.length ? 'open' : ''}><summary>${s.length ? 'Perbaiki data pemain ini' : 'Ubah data pemain ini'}</summary>
           <label class="isian${tanda('nama')}">Nama lengkap sesuai kartu identitas
             <input type="text" data-nama maxlength="80" value="${esc(p.nama)}" autocomplete="off"></label>
           ${adaV16() && p.urutan > 1 ? `<label class="isian">Nomor WhatsApp pemain
             <input type="tel" data-wa inputmode="tel" maxlength="20" value="${esc(waTampil(p.wa))}" placeholder="08xxxxxxxxxx" autocomplete="off">${wajibV2() ? '' : '<small>Boleh dikosongkan untuk tim yang mendaftar sebelum 18 November.</small>'}</label>` : ''}
           <label class="isian">Jenis kartu identitas
             <select data-jenis>${JENIS_DOK.map(([v, t]) => `<option value="${v}" ${p.dokumen_jenis === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-          <div class="dua-unggah">${BERKAS.map(([kunci, , judul, ket, pdf]) => `<label class="jatuhan${tanda(kunci)}"><input type="file" data-file="${kunci}" accept="${pdf ? 'application/pdf,' : ''}image/jpeg,image/png">${esc(judul)}<small>${esc(kunci === 'izin' && p.ada_izin ? 'Sudah ada; unggah untuk mengganti' : ket)}</small><span data-status="${kunci}"></span></label>`).join('')}</div>
+          <div class="dua-unggah">${BERKAS.map(([kunci, , judul, ket, pdf]) => `<label class="jatuhan${tanda(kunci)}"><input type="file" data-file="${kunci}" accept="${pdf ? 'application/pdf,' : ''}image/jpeg,image/png">${esc(judul)}<small>${esc(kunci === 'izin' && p.ada_izin ? 'Sudah ada; unggah untuk mengganti' : ket)}</small><span data-status="${kunci}">${statusBerkas(p.urutan, kunci)}</span></label>`).join('')}</div>
           ${perlu.has('izin') ? `<p class="bantu">Format surat izin: ${U.unduhIzin}</p>` : ''}
-          ${p.urutan === 6 && bisaUbahTim() ? '<label class="pb-hapus"><input type="checkbox" data-hapus> Hapus pemain cadangan ini dari tim</label>' : ''}
+          ${p.urutan >= 6 && bisaUbahTim() ? '<label class="pb-hapus"><input type="checkbox" data-hapus> Hapus pemain cadangan ini dari tim</label>' : ''}
         </details>
+        ${bisaUbahTim() ? `<button type="button" class="tautan pb-ganti-buka" data-ganti-buka="${p.urutan}">Ganti dengan pemain lain</button>` : ''}
       </fieldset>`;
-    }).join('') + (bisaUbahTim() && !adaCadangan ? (cadanganBaru ? blokCadanganBaru() : '<button type="button" class="btn btn-garis-gelap pb-tambah" id="pb-tambah-cadangan">+ Tambah pemain cadangan</button>') : '');
+    }).join('') + (bisaUbahTim() && nCadangan < 2 ? (cadanganBaru ? blokCadanganBaru() : `<button type="button" class="btn btn-garis-gelap pb-tambah" id="pb-tambah-cadangan">+ Tambah pemain cadangan${nCadangan ? ' kedua' : ''} (maksimal 2)</button>`) : '');
     ringkas();
   }
 
-  function blokCadanganBaru() {
-    return `<fieldset class="blok-pemain pb-pemain pb-baru" data-u="6" data-baru>
-      <legend>${esc(SARAN.labelPemain(6))} baru</legend>
+  const slotCadangan = () => (data.pemain.some((p) => p.urutan === 6) ? 7 : 6);
+  const statusBerkas = (u, kunci) => (berkas[u] && berkas[u][kunci] ? `<span class="berkas-ok">${esc(berkas[u][kunci].f.name)}</span>` : '');
+  // Isian orang baru (cadangan baru atau pemain pengganti): semua kosong, 4 berkas wajib. Pemain 1 = nomor kapten di data tim.
+  const isianOrangBaru = (u) => `
       <label class="isian">Nama lengkap sesuai kartu identitas<input type="text" data-nama maxlength="80" value="" autocomplete="off"></label>
-      ${adaV16() ? `<label class="isian">Nomor WhatsApp pemain${wajibV2() ? ' *' : ''}<input type="tel" data-wa inputmode="tel" maxlength="20" value="" placeholder="08xxxxxxxxxx" autocomplete="off"></label>` : ''}
+      ${adaV16() && u > 1 ? `<label class="isian">Nomor WhatsApp pemain${wajibV2() ? ' *' : ''}<input type="tel" data-wa inputmode="tel" maxlength="20" value="" placeholder="08xxxxxxxxxx" autocomplete="off"></label>` : ''}
       <label class="isian">Jenis kartu identitas<select data-jenis>${JENIS_DOK.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-      <div class="dua-unggah">${BERKAS.map(([kunci, , judul, ket, pdf, wajib]) => `<label class="jatuhan"><input type="file" data-file="${kunci}" accept="${pdf ? 'application/pdf,' : ''}image/jpeg,image/png">${esc(judul)}${wajib ? ' *' : ''}<small>${esc(ket)}</small><span data-status="${kunci}"></span></label>`).join('')}</div>
-      <p class="bantu">Format surat izin: ${U.unduhIzin}</p>
+      <div class="dua-unggah">${BERKAS.map(([kunci, , judul, ket, pdf, wajib]) => `<label class="jatuhan"><input type="file" data-file="${kunci}" accept="${pdf ? 'application/pdf,' : ''}image/jpeg,image/png">${esc(judul)}${wajib ? ' *' : ''}<small>${esc(ket)}</small><span data-status="${kunci}">${statusBerkas(u, kunci)}</span></label>`).join('')}</div>
+      <p class="bantu">Format surat izin: ${U.unduhIzin}</p>`;
+  function blokCadanganBaru() {
+    return `<fieldset class="blok-pemain pb-pemain pb-baru" data-u="${slotCadangan()}" data-baru>
+      <legend>${esc(SARAN.labelPemain(slotCadangan()))} baru</legend>${isianOrangBaru(slotCadangan())}
       <button type="button" class="tautan" id="pb-batal-cadangan">Batal menambah cadangan</button>
+    </fieldset>`;
+  }
+  function blokGanti(p) {
+    const u = p.urutan;
+    return `<fieldset class="blok-pemain pb-pemain pb-baru pb-ganti" data-u="${u}" data-ganti>
+      <legend>${esc(SARAN.labelPemain(u))}: pengganti ${esc(p.nama)}</legend>
+      <p class="bantu"><b>${esc(p.nama)}</b> keluar dari tim. Isi data orang yang menggantikannya dan unggah semua berkasnya (tanda *).${data.status === 'terverifikasi' ? ' Setelah disimpan, status tim kembali Menunggu sampai pemain pengganti selesai dicek otomatis; kalau semuanya sesuai, tim terverifikasi lagi.' : ''}${u === 1 ? ' Nomor WhatsApp kapten diubah di bagian Data tim.' : ''}</p>${isianOrangBaru(u)}
+      <button type="button" class="tautan" data-ganti-batal="${u}">Batal, ${esc(p.nama)} tetap di tim</button>
     </fieldset>`;
   }
 
@@ -180,7 +200,10 @@
     if (b.id === 'pb-ganti-desa') return bukaPilihDesa();
     if (b.id === 'pb-batal-desa') { desaBaru = null; simpanIsianLalu(gambar); return; }
     if (b.id === 'pb-tambah-cadangan') { cadanganBaru = true; simpanIsianLalu(gambar); return; }
-    if (b.id === 'pb-batal-cadangan') { cadanganBaru = false; delete berkas[6]; simpanIsianLalu(gambar); return; }
+    if (b.id === 'pb-batal-cadangan') { cadanganBaru = false; delete berkas[slotCadangan()]; simpanIsianLalu(gambar); return; }
+    // Berkas yang dipilih sebelum berpindah mode milik orang yang lain, jadi dibuang.
+    if (b.dataset.gantiBuka) { const u = Number(b.dataset.gantiBuka); gantiU.add(u); delete berkas[u]; simpanIsianLalu(gambar); $(`[data-u="${u}"][data-ganti] [data-nama]`)?.focus(); return; }
+    if (b.dataset.gantiBatal) { const u = Number(b.dataset.gantiBatal); gantiU.delete(u); delete berkas[u]; simpanIsianLalu(gambar); return; }
     if (b.dataset.k) {
       const r = desaSemua.find((x) => x[0] === b.dataset.k); if (!r) return;
       const prov = $('#pb-prov'), kab = $('#pb-kab');
@@ -192,12 +215,12 @@
   });
   // Menggambar ulang daftar pemain tanpa kehilangan isian yang sudah diketik.
   function simpanIsianLalu(f) {
-    const nilai = { tim: $('#pb-nama-tim')?.value, wa: $('#pb-wa')?.value, pemain: $$('[data-u]').map((b) => ({ u: b.dataset.u, baru: b.hasAttribute('data-baru'), nama: $('[data-nama]', b)?.value, jenis: $('[data-jenis]', b)?.value, waP: $('[data-wa]', b)?.value, hapus: $('[data-hapus]', b)?.checked })) };
+    const nilai = { tim: $('#pb-nama-tim')?.value, wa: $('#pb-wa')?.value, pemain: $$('[data-u]').map((b) => ({ u: b.dataset.u, baru: b.hasAttribute('data-baru'), ganti: b.hasAttribute('data-ganti'), nama: $('[data-nama]', b)?.value, jenis: $('[data-jenis]', b)?.value, waP: $('[data-wa]', b)?.value, hapus: $('[data-hapus]', b)?.checked })) };
     timTerbuka = Boolean($('#pb-data-tim details')?.open);
     f();
     if ($('#pb-nama-tim') && nilai.tim !== undefined) $('#pb-nama-tim').value = nilai.tim;
     if ($('#pb-wa') && nilai.wa !== undefined) $('#pb-wa').value = nilai.wa;
-    for (const p of nilai.pemain) { const b = $(`[data-u="${p.u}"]${p.baru ? '[data-baru]' : ':not([data-baru])'}`); if (!b) continue; if ($('[data-nama]', b)) $('[data-nama]', b).value = p.nama; if ($('[data-jenis]', b)) $('[data-jenis]', b).value = p.jenis; if ($('[data-wa]', b) && p.waP !== undefined) $('[data-wa]', b).value = p.waP; if ($('[data-hapus]', b)) $('[data-hapus]', b).checked = p.hapus; }
+    for (const p of nilai.pemain) { const b = $(`[data-u="${p.u}"]${p.baru ? '[data-baru]' : ':not([data-baru])'}`); if (!b || b.hasAttribute('data-ganti') !== p.ganti) continue; if ($('[data-nama]', b)) $('[data-nama]', b).value = p.nama; if ($('[data-jenis]', b)) $('[data-jenis]', b).value = p.jenis; if ($('[data-wa]', b) && p.waP !== undefined) $('[data-wa]', b).value = p.waP; if ($('[data-hapus]', b)) $('[data-hapus]', b).checked = p.hapus; }
     ringkas();
   }
 
@@ -212,24 +235,25 @@
       if (twBaru) tim.twibbon_path = twBaru.path || '(diunggah saat simpan)';
     }
     for (const blok of $$('[data-u]')) {
-      const u = Number(blok.dataset.u), baru = blok.hasAttribute('data-baru'), p = data.pemain.find((x) => x.urutan === u);
+      const u = Number(blok.dataset.u), baru = blok.hasAttribute('data-baru'), ganti = blok.hasAttribute('data-ganti'), p = data.pemain.find((x) => x.urutan === u);
       const x = { urutan: u };
       if ($('[data-hapus]', blok)?.checked) { ubah.push({ urutan: u, hapus: true }); continue; }
       const nama = $('[data-nama]', blok).value.trim(), jenis = $('[data-jenis]', blok).value;
       const waIn = $('[data-wa]', blok), waP = waIn ? waNormal(waIn.value) : undefined;
-      if (baru) { Object.assign(x, { baru: true, nama, dokumen_jenis: jenis }); if (waP !== undefined) x.wa = waP; }
+      if (baru || ganti) { Object.assign(x, { [baru ? 'baru' : 'ganti']: true, nama, dokumen_jenis: jenis }); if (waP !== undefined) x.wa = waP; }
       else {
         if (nama !== p.nama) x.nama = nama; if (jenis !== p.dokumen_jenis) x.dokumen_jenis = jenis;
         if (waP !== undefined && (waP || null) !== (p.wa || null)) x.wa = waP;
       }
       for (const [kunci, kolom] of BERKAS) if (berkas[u] && berkas[u][kunci]) unggah.push({ x, u, kunci, kolom });
-      if (baru || Object.keys(x).length > 1 || unggah.some((t) => t.x === x)) ubah.push(x);
+      if (baru || ganti || Object.keys(x).length > 1 || unggah.some((t) => t.x === x)) ubah.push(x);
     }
     return { ubah, unggah, tim };
   }
   function ringkas() {
     const { ubah, unggah, tim } = perubahan(), nTim = Object.keys(tim).length ? 1 : 0;
-    const bagian = [nTim && 'data tim', unggah.length && `${unggah.length} berkas baru`, ubah.length && `${ubah.length} pemain diubah`].filter(Boolean);
+    const nGanti = ubah.filter((x) => x.ganti).length, nUbah = ubah.length - nGanti;
+    const bagian = [nTim && 'data tim', unggah.length && `${unggah.length} berkas baru`, nUbah && `${nUbah} pemain diubah`, nGanti && `${nGanti} pemain diganti`].filter(Boolean);
     $('#pb-ringkas').textContent = bagian.length ? bagian.join(', ') : 'Belum ada yang diubah';
   }
 
@@ -278,12 +302,13 @@
     if (waSalah) { galat(`Nomor WhatsApp ${SARAN.labelPemain(waSalah.urutan).toLowerCase()} ${waSalah.wa ? 'belum benar. Contoh: 0812xxxxxxx.' : 'wajib diisi.'}`); return; }
     const pendek = ubah.find((x) => x.nama !== undefined && x.nama.length < 2);
     if (pendek) { galat(`Nama ${SARAN.labelPemain(pendek.urutan).toLowerCase()} minimal 2 huruf.`); return; }
-    const baru = ubah.find((x) => x.baru);
-    if (baru) {
-      const kurang = BERKAS.filter(([k, , , , , wajib]) => wajib && !(berkas[6] && berkas[6][k])).map((b) => b[2]);
-      if (kurang.length) { galat(`Pemain cadangan baru belum lengkap: ${kurang.join(', ')}.`); return; }
+    for (const x of ubah.filter((y) => y.baru || y.ganti)) {
+      const kurang = BERKAS.filter(([k, , , , , wajib]) => wajib && !(berkas[x.urutan] && berkas[x.urutan][k])).map((b) => b[2]);
+      if (kurang.length) { galat(`${x.baru ? 'Pemain cadangan baru' : `Pengganti ${SARAN.labelPemain(x.urutan).toLowerCase()}`} belum lengkap: ${kurang.join(', ')}.`); return; }
     }
     if (ubah.some((x) => x.hapus) && !confirm('Hapus pemain cadangan dari tim? Data dan berkasnya ikut dilepas dari tim ini.')) return;
+    const nGanti = ubah.filter((x) => x.ganti).length;
+    if (nGanti && data.status === 'terverifikasi' && !confirm(`Ganti ${nGanti} pemain? Status tim kembali Menunggu sampai pemain pengganti selesai dicek otomatis (biasanya beberapa menit sampai 1 jam). Kalau berkasnya sesuai, tim terverifikasi lagi.`)) return;
     sibuk = true;
     const tombol = $('#pb-simpan'); tombol.disabled = true;
     try {
@@ -309,7 +334,7 @@
       }
       tombol.textContent = 'Menyimpan...';
       await DB.ubahSimpan(data.kode, token, ubah, Object.keys(tim).length ? tim : null);
-      await muat(true);
+      await muat(nGanti ? 'ganti' : true);
       window.scrollTo(0, 0);
     } catch (err) {
       galat((teksGalat(err) || 'Belum tersimpan. Cek koneksi lalu coba lagi.') + (err.berkas ? ` (berkas: ${err.berkas})` : ''));

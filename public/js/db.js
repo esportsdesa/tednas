@@ -295,10 +295,15 @@
             if (u.urutan === 1) delete u.wa; // pemain 1 = nomor kapten
             else { let w = String(u.wa || '').replace(/\D/g, ''); if (w.startsWith('08')) w = '62' + w.slice(1); if ((w && !/^628\d{7,12}$/.test(w)) || (!w && (t.form_versi || 1) >= 2)) throw new Error('WA_PEMAIN_TIDAK_VALID'); u.wa = w || null; }
           }
-          if (u.hapus) { if (u.urutan !== 6) throw new Error('HANYA_CADANGAN'); t.pemain = t.pemain.filter((p) => p.urutan !== 6); continue; }
-          if (u.baru) { if (u.urutan !== 6) throw new Error('HANYA_CADANGAN'); if (t.pemain.some((p) => p.urutan === 6)) throw new Error('CADANGAN_SUDAH_ADA'); const { baru, ...isi } = u; t.pemain.push({ ...isi, nama: isi.nama.trim() }); continue; }
+          // Cadangan di urutan 6 dan 7 (maksimal 2, migrasi 21).
+          if (u.hapus) { if (u.urutan < 6) throw new Error('HANYA_CADANGAN'); t.pemain = t.pemain.filter((p) => p.urutan !== u.urutan); continue; }
+          // Ganti pemain (migrasi 22): orang lain di slot yang sama; tim terverifikasi kembali menunggu.
+          if (u.ganti) { if (!t.pemain.some((p) => p.urutan === u.urutan)) throw new Error('PEMAIN_TIDAK_ADA'); const { ganti, ...isi } = u; t.pemain = t.pemain.map((p) => (p.urutan === u.urutan ? { ...isi, nama: isi.nama.trim(), wa: u.urutan === 1 ? p.wa : isi.wa, izin_path: isi.izin_path || null } : p)); if (t.status === 'terverifikasi') t.status = 'menunggu'; continue; }
+          if (u.baru) { if (u.urutan < 6 || u.urutan > 7) throw new Error('HANYA_CADANGAN'); if (t.pemain.some((p) => p.urutan === u.urutan)) throw new Error('CADANGAN_SUDAH_ADA'); const { baru, ...isi } = u; t.pemain.push({ ...isi, nama: isi.nama.trim() }); continue; }
           t.pemain = t.pemain.map((p) => (p.urutan === u.urutan ? { ...p, ...u, nama: (u.nama || p.nama).trim() } : p));
         }
+        if (!t.pemain.some((p) => p.urutan === 6)) t.pemain = t.pemain.map((p) => (p.urutan === 7 ? { ...p, urutan: 6 } : p)); // urutan dirapatkan
+        t.pemain.sort((a, b) => a.urutan - b.urutan);
         t.nama_kapten = t.pemain[0].nama; t.perbaiki_pada = new Date().toISOString();
         tulis('tim', tim().map((x) => (x.id === t.id ? t : x))); return { ok: true, diubah: ubah.length + (ubahTim ? Object.keys(ubahTim).length : 0) };
       },

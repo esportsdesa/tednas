@@ -42,9 +42,11 @@ let pendaftaran = 0, daftarTerakhir = null;
 let formVersi = 1; // migrasi 16: tim form v2 wajib WA pemain + twibbon
 const TOKEN = "cd".repeat(20), perbaikan = [];
 // tednas_perbaiki_lihat tiruan: TED-00001 dengan dua catatan AI (pemain 2 ID ML, pemain 3 nama); setelah disimpan = dicek ulang.
+let adaCadangan1 = false; // uji cadangan kedua (migrasi 21)
+let timTerverifikasi = false; // uji ganti pemain (migrasi 22)
 const dataPerbaiki = () => ({ kode: "TED-00001", nama_tim: "Garuda Mangliawan", nama_kapten: "A Pemain 1", desa: "Mangliawan", kabupaten: "KAB. MALANG",
-  provinsi: "JAWA TIMUR", status: "menunggu", perbaiki_pada: perbaikan.length ? "2026-11-17T05:00:00Z" : null,
-  pemain: [1, 2, 3, 4, 5].map((u) => ({ urutan: u, nama: `A Pemain ${u}`, dokumen_jenis: "KTP", ada_izin: u === 5 })),
+  provinsi: "JAWA TIMUR", status: timTerverifikasi ? "terverifikasi" : "menunggu", perbaiki_pada: perbaikan.length ? "2026-11-17T05:00:00Z" : null,
+  pemain: [1, 2, 3, 4, 5, ...(adaCadangan1 ? [6] : [])].map((u) => ({ urutan: u, nama: `A Pemain ${u}`, dokumen_jenis: "KTP", ada_izin: u === 5 })),
   ai: { akhir: "cek", pada: "2026-11-17T04:00:00Z", segar: !perbaikan.length, tim: [], ganda: [],
     pemain: [{ u: 2, butir: [{ b: "profil_ml", t: "ID akun Mobile Legends tidak terlihat." }] },
       { u: 3, butir: [{ b: "identitas", t: 'Nama di dokumen "A PEMAIN TIGA" tidak sama dengan nama terdaftar "A Pemain 3".' }] }] } });
@@ -176,6 +178,7 @@ const PNG = (n) => ({ name: `ml-${n}.png`, mimeType: "image/png", buffer: Buffer
 const PDF = (n) => ({ name: `izin-${n}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4 izin ${n}`) });
 
 async function isiFormulir({ tim, wa, awal, cadangan = false, jalur = "/daftar" }) {
+  const n = cadangan === 2 ? 7 : cadangan ? 6 : 5; // migrasi 21: sampai 2 cadangan
   await halaman.goto(`${ASAL}${jalur}`);
   await halaman.waitForSelector("#form:not([hidden])");
   await halaman.check("#setuju-aturan");
@@ -189,15 +192,15 @@ async function isiFormulir({ tim, wa, awal, cadangan = false, jalur = "/daftar" 
   await halaman.click(".desa-opsi:not(:disabled)");
   await halaman.click("#lanjut");
   await halaman.fill("#nama-tim", tim);
-  for (let i = 1; i <= (cadangan ? 6 : 5); i++) await halaman.fill(`#pemain-${i}`, `${awal} Pemain ${i}`);
+  for (let i = 1; i <= n; i++) await halaman.fill(`#pemain-${i}`, `${awal} Pemain ${i}`);
   await halaman.fill("#wa", wa);
   // Migrasi 16: WA tiap pemain wajib (pemain 1 = nomor kapten).
   await halaman.click("#lanjut");
   assert.match(await halaman.textContent("#salah"), /Nomor WhatsApp pemain 2 belum diisi/);
-  for (let i = 2; i <= (cadangan ? 6 : 5); i++) await halaman.fill(`#wa-pemain-${i}`, `0813 0000 ${String(i).padStart(4, "0")}`);
+  for (let i = 2; i <= n; i++) await halaman.fill(`#wa-pemain-${i}`, `0813 0000 ${String(i).padStart(4, "0")}`);
   await halaman.click("#lanjut");
   const blok = await halaman.$$("#pemain-berkas .blok-pemain");
-  assert.equal(blok.length, cadangan ? 6 : 5);
+  assert.equal(blok.length, n);
   for (const [i, b] of blok.entries()) {
     const k = `${awal}${i}`;
     await (await b.$("[data-file=dok]")).setInputFiles(JPG(`${k}d`));
@@ -250,13 +253,16 @@ await uji("pendaftaran lengkap: 21 berkas langsung ke Drive, 2 sekaligus, data s
 await uji("Web App sibuk/putus sesaat → dicoba ulang otomatis, pendaftaran tetap berhasil", async () => {
   let gagal = 0;
   gangguan = (isi) => (isi.aksi === "unggah" && gagal++ < 3 ? (gagal === 2 ? JSON.stringify({ ok: false, pesan: "SIBUK", ulang: true }) : "<html><body>Service invoked too many times for one day</body></html>") : null);
-  await isiFormulir({ tim: "Banteng Sakti", wa: "081234567891", awal: "B", cadangan: true });
+  await isiFormulir({ tim: "Banteng Sakti", wa: "081234567891", awal: "B", cadangan: 2 });
   await halaman.click("#lanjut");
   await halaman.waitForSelector("#sukses:not([hidden])", { timeout: 90000 });
   gangguan = null;
   assert.equal(await halaman.textContent("#kode"), "TED-00002");
-  assert.equal(W.db.tim[1].pemain.length, 6);
-  assert.equal(W.benda.get(W.props.get("SHEET")).getSheetByName("Pemain").data().filter((x) => x[0] === "TED-00002").length, 6);
+  assert.equal(W.db.tim[1].pemain.length, 7, "5 inti + 2 cadangan");
+  assert.deepEqual(W.db.tim[1].pemain.map((p) => p.urutan), [1, 2, 3, 4, 5, 6, 7]);
+  const sheet = W.benda.get(W.props.get("SHEET")).getSheetByName("Pemain").data().filter((x) => x[0] === "TED-00002");
+  assert.equal(sheet.length, 7);
+  assert.deepEqual(sheet.filter((x) => x[3] === "Cadangan").map((x) => x[2]), ["6", "7"], "Sheet: pemain 6 dan 7 = Cadangan");
 });
 
 await uji("berkas ditolak Web App → pesan jelas menyebut berkasnya; kirim ulang tidak mengulang yang sudah terunggah", async () => {
@@ -362,6 +368,76 @@ await uji("ubah data tim (migrasi 15): nama tim, WA kapten, ganti desa, tambah c
   const cad = b.p_pemain.find((x) => x.baru);
   assert.equal(cad.urutan, 6); assert.equal(cad.nama, "Cadangan Baru");
   assert.ok(["dokumen_path", "profil_ml_path", "follow_esports_path", "follow_ppdt_path"].every((k) => W.sahkan(cad[k])), "berkas cadangan bertanda Web App");
+});
+
+await uji("ubah data: tim yang sudah punya 1 cadangan bisa menambah cadangan kedua (slot 7) dan menghapus cadangan 1 (migrasi 21)", async () => {
+  adaCadangan1 = true;
+  try {
+    await halaman.goto(`${ASAL}/perbaiki.html#TED-00001.${TOKEN}`);
+    await halaman.reload();
+    await halaman.waitForSelector("#pb-tambah-cadangan");
+    assert.match(await halaman.textContent("#pb-tambah-cadangan"), /Tambah pemain cadangan kedua \(maksimal 2\)/);
+    assert.match(await halaman.textContent("[data-u='6'] legend"), /Pemain 6 \(cadangan 1\)/);
+    await halaman.click("#pb-tambah-cadangan");
+    await halaman.waitForSelector("[data-baru][data-u='7'] [data-nama]");
+    assert.match(await halaman.textContent("[data-baru] legend"), /Pemain 7 \(cadangan 2\) baru/);
+    await halaman.fill("[data-baru] [data-nama]", "Cadangan Kedua");
+    for (const k of ["dok", "ml", "ig1", "ig2"]) { await (await halaman.$(`[data-baru] [data-file=${k}]`)).setInputFiles(PNG(`cad2-${k}`)); await halaman.waitForSelector(`[data-baru] [data-status=${k}] .berkas-ok`); }
+    await halaman.click("[data-u='6']:not([data-baru]) summary");
+    await halaman.check("[data-u='6']:not([data-baru]) [data-hapus]");
+    let tanya = "";
+    halaman.once("dialog", (d) => { tanya = d.message(); d.accept(); });
+    await halaman.click("#pb-simpan");
+    await halaman.waitForFunction(() => /Perubahan tersimpan/.test(document.querySelector("#pb-kabar").textContent));
+    const b = perbaikan.at(-1);
+    assert.deepEqual(b.p_pemain.find((x) => x.hapus), { urutan: 6, hapus: true });
+    const cad = b.p_pemain.find((x) => x.baru);
+    assert.equal(cad.urutan, 7); assert.equal(cad.nama, "Cadangan Kedua");
+    assert.match(tanya, /Hapus pemain cadangan dari tim\?/);
+  } finally { adaCadangan1 = false; }
+});
+
+await uji("ganti pemain (migrasi 22): tim terverifikasi mengganti pemain 3 dengan orang lain; pengganti wajib lengkap, isian lama tidak terbawa", async () => {
+  timTerverifikasi = true;
+  try {
+    await halaman.goto(`${ASAL}/perbaiki.html#TED-00001.${TOKEN}`);
+    await halaman.reload();
+    await halaman.waitForSelector("[data-ganti-buka='3']");
+    assert.match(await halaman.textContent("#pb-kabar"), /TERVERIFIKASI[\s\S]*Ganti dengan pemain lain/);
+    // Batal: kartu kembali seperti semula, tidak ada yang dikirim.
+    await halaman.click("[data-ganti-buka='4']");
+    await halaman.waitForSelector("[data-ganti][data-u='4']");
+    assert.match(await halaman.textContent("#pb-ringkas"), /1 pemain diganti/);
+    await halaman.click("[data-ganti-batal='4']");
+    await halaman.waitForSelector("[data-u='4']:not([data-ganti]) [data-ganti-buka='4']");
+    assert.equal(await halaman.inputValue("[data-u='4'] [data-nama]"), "A Pemain 4", "batal = pemain lama kembali");
+    assert.equal(await halaman.textContent("#pb-ringkas"), "Belum ada yang diubah");
+
+    await halaman.click("[data-ganti-buka='3']");
+    await halaman.waitForSelector("[data-ganti][data-u='3'] [data-nama]");
+    assert.equal(await halaman.inputValue("[data-ganti] [data-nama]"), "", "isian pengganti kosong, nama lama tidak terbawa");
+    assert.match(await halaman.textContent("[data-ganti] legend"), /Pemain 3: pengganti A Pemain 3/);
+    assert.match(await halaman.textContent("[data-ganti]"), /status tim kembali Menunggu/);
+    await halaman.fill("[data-ganti] [data-nama]", "Pengganti Tiga");
+    await halaman.fill("[data-ganti] [data-wa]", "081299990003");
+    await (await halaman.$("[data-ganti] [data-file=dok]")).setInputFiles(PNG("ganti-dok"));
+    await halaman.waitForSelector("[data-ganti] [data-status=dok] .berkas-ok");
+    await halaman.click("#pb-simpan");
+    assert.match(await halaman.textContent("#salah"), /Pengganti pemain 3 belum lengkap: Profil Mobile Legends, Follow @esportsdesa.official, Follow @ditjen_ppdt/);
+    for (const k of ["ml", "ig1", "ig2"]) { await (await halaman.$(`[data-ganti] [data-file=${k}]`)).setInputFiles(PNG(`ganti-${k}`)); await halaman.waitForSelector(`[data-ganti] [data-status=${k}] .berkas-ok`); }
+    assert.match(await halaman.textContent("#pb-ringkas"), /4 berkas baru, 1 pemain diganti/);
+    let tanya = "";
+    halaman.once("dialog", (d) => { tanya = d.message(); d.accept(); });
+    await halaman.click("#pb-simpan");
+    await halaman.waitForFunction(() => /Pemain pengganti tersimpan/.test(document.querySelector("#pb-kabar").textContent));
+    assert.match(tanya, /Status tim kembali Menunggu/);
+    const b = perbaikan.at(-1);
+    assert.equal(b.p_pemain.length, 1, "hanya pemain pengganti yang dikirim");
+    const g = b.p_pemain[0];
+    assert.equal(g.ganti, true); assert.equal(g.urutan, 3); assert.equal(g.nama, "Pengganti Tiga"); assert.equal(g.wa, "6281299990003"); assert.equal(g.dokumen_jenis, "KTP");
+    for (const k of ["dokumen_path", "profil_ml_path", "follow_esports_path", "follow_ppdt_path"]) assert.ok(g[k], `${k} terisi`);
+    assert.equal(g.izin_path, undefined, "surat izin tidak wajib");
+  } finally { timTerverifikasi = false; }
 });
 
 await uji("ubah data tim form v2 (migrasi 16): WA pemain wajib & bisa diganti, bukti twibbon diunggah dari halaman ubah", async () => {

@@ -105,7 +105,7 @@
     return { tim, pemain: (pemain || []).map((p) => ({ urutan: p.urutan, nama: p.nama, saran: per.get(p.urutan) || [] })).filter((p) => p.saran.length) };
   }
 
-  const labelPemain = (u) => `Pemain ${u}${u === 1 ? ' (kapten)' : u === 6 ? ' (cadangan)' : ''}`;
+  const labelPemain = (u) => `Pemain ${u}${u === 1 ? ' (kapten)' : u === 6 ? ' (cadangan 1)' : u === 7 ? ' (cadangan 2)' : ''}`;
   const kapan = (s) => (s ? Date.parse(s) || 0 : 0);
 
   /* Kasus pesan WA (user 17 Nov: "teks otomatisnya menyesuaikan kasusnya"). Dipilih dari status tim, hasil agen AI, jejak
@@ -184,5 +184,18 @@
     return baris.join('\n');
   }
 
-  window.SARAN = { satu, ganda, daftar, pesanWa, kasus, KASUS, labelPemain };
+  /** Pesan WA "kirim tautan ganti pemain" (migrasi 22; user 3 Des: "kadang ada juga yang mau ganti player padahal timnya
+   *  sudah terverifikasi"). Dikirim admin dari dashboard untuk kapten yang minta mengganti pemain; kode tim + tautan
+   *  perbaiki# di dalamnya membuat listener mencatatnya sebagai WA terkirim, sama seperti pesan lain. */
+  function pesanGanti({ tim, tautan }) {
+    return [`Halo Kak ${tim.nama_kapten}, kapten tim *${tim.nama_tim}* (${tim.kode}), Desa ${tim.desa}.`, '',
+      'Untuk mengganti pemain, buka tautan ini (khusus tim kakak, jangan disebar):', tautan, '',
+      'Caranya: di kartu pemain yang keluar, tekan *Ganti dengan pemain lain*. Isi nama dan nomor WhatsApp pemain pengganti, unggah kartu identitas, screenshot profil Mobile Legends, dan 2 screenshot follow Instagram, lalu tekan *Simpan Perubahan*.',
+      '', tim.status === 'terverifikasi'
+        ? 'Selama pemain pengganti dicek, status tim kembali Menunggu. Kalau berkasnya sesuai, tim langsung terverifikasi lagi.'
+        : 'Setelah disimpan, berkas pemain pengganti dicek otomatis.',
+      '', 'Panitia TEDNas 2027'].join('\n');
+  }
+
+  window.SARAN = { satu, ganda, daftar, pesanWa, pesanGanti, kasus, KASUS, labelPemain };
 })();
