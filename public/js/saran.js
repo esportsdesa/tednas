@@ -138,6 +138,10 @@
     return dicek > dikabari ? 'perbaiki' : 'ingatkan';
   }
 
+  // 10 Des 2026 (Kemendes): perbaikan data lewat tautan ubah data dibuka sampai 15 Des 2026 23.59 WIB (migrasi 23/24).
+  const BATAS_REVISI = Date.parse('2026-12-16T00:00:00+07:00');
+  const barisBatas = () => (Date.now() < BATAS_REVISI ? ['Batas perbaikan data: *15 Desember 2026 pukul 23.59 WIB*.'] : []);
+
   /** Pesan WhatsApp untuk kapten. tim = baris tednas_tim (+pemain), ai = bentuk daftar() di atas.
    *  info / diGrup: lihat kasus(). Tanpa keduanya perilakunya sama dengan versi lama. */
   function pesanWa({ tim, ai, tautan, grup, info, diGrup = null }) {
@@ -153,7 +157,7 @@
         else baris.push('', (diGrup === false ? 'Nomor kakak belum ada di grup WhatsApp peserta. ' : '') + 'Masuk grup WhatsApp peserta (cukup minimal 1 perwakilan tim, tidak harus semua pemain). Jadwal kualifikasi online dan pengumuman turnamen dikirim di sana:', grup);
       }
       // Semua data tetap bisa diubah setelah terverifikasi (user 18 Nov; migrasi 15).
-      if (tautan) baris.push('', 'Kalau ada data tim yang perlu diubah (nama tim, pemain, berkas, atau desa), pakai tautan ini (khusus tim kakak, jangan disebar):', tautan);
+      if (tautan) baris.push('', 'Kalau ada data tim yang perlu diubah (nama tim, pemain, berkas, atau desa), pakai tautan ini (khusus tim kakak, jangan disebar):', tautan, ...barisBatas());
       baris.push('', 'Panitia TEDNas 2027');
       return baris.join('\n');
     }
@@ -169,13 +173,13 @@
         baris.push('', `*${labelPemain(p.urutan)}: ${p.nama}*`);
         for (const s of p.saran) baris.push(`• ${s.teks}`);
       }
-      baris.push('', 'Perbaiki langsung lewat tautan ini (khusus tim kakak, jangan disebar):', tautan, '',
+      baris.push('', 'Perbaiki langsung lewat tautan ini (khusus tim kakak, jangan disebar):', tautan, ...barisBatas(), '',
         'Setelah disimpan, berkas dicek ulang otomatis. Kalau semuanya sesuai, tim langsung terverifikasi.');
     } else {
       baris.push(kapan(tim.perbaiki_pada) > kapan(info && info.pada) ? 'Terima kasih sudah memperbaiki berkas. Berkas yang baru sedang dicek ulang.'
         : 'Terima kasih sudah mendaftar Turnamen Esports Desa Nasional 2027.');
       baris.push(k === 'panitia' ? 'Berkas tim kakak sedang diperiksa panitia.' : 'Berkas tim kakak sedang diperiksa. Kalau semuanya sesuai, tim langsung terverifikasi.',
-        'Kalau ada berkas yang ingin diganti, pakai tautan ini (khusus tim kakak, jangan disebar):', tautan);
+        'Kalau ada berkas yang ingin diganti, pakai tautan ini (khusus tim kakak, jangan disebar):', tautan, ...barisBatas());
     }
     if (grup && diGrup !== true) {
       baris.push('', diGrup === false ? `Nomor kakak belum ada di grup WhatsApp peserta. Gabung untuk info jadwal: ${grup}` : `Gabung grup WhatsApp peserta untuk info jadwal: ${grup}`);
@@ -189,7 +193,7 @@
    *  perbaiki# di dalamnya membuat listener mencatatnya sebagai WA terkirim, sama seperti pesan lain. */
   function pesanGanti({ tim, tautan }) {
     return [`Halo Kak ${tim.nama_kapten}, kapten tim *${tim.nama_tim}* (${tim.kode}), Desa ${tim.desa}.`, '',
-      'Untuk mengganti pemain, buka tautan ini (khusus tim kakak, jangan disebar):', tautan, '',
+      'Untuk mengganti pemain, buka tautan ini (khusus tim kakak, jangan disebar):', tautan, ...barisBatas(), '',
       'Caranya: di kartu pemain yang keluar, tekan *Ganti dengan pemain lain*. Isi nama dan nomor WhatsApp pemain pengganti, unggah kartu identitas, screenshot profil Mobile Legends, dan 2 screenshot follow Instagram, lalu tekan *Simpan Perubahan*.',
       '', tim.status === 'terverifikasi'
         ? 'Selama pemain pengganti dicek, status tim kembali Menunggu. Kalau berkasnya sesuai, tim langsung terverifikasi lagi.'
