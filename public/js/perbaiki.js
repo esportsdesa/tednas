@@ -34,7 +34,8 @@
     DRIVE_JARINGAN: 'Koneksi terputus saat mengunggah. Tekan Simpan lagi, berkas yang sudah terunggah tidak diulang.',
     DRIVE_ISI_TIDAK_SAH: 'Ada berkas yang rusak atau bukan foto/PDF asli. Unggah ulang berkas itu.',
     DRIVE_TERLALU_BESAR: 'Ada berkas yang lebih dari 5 MB. Foto ulang atau perkecil dulu.',
-    DRIVE_JENIS_TIDAK_SAH: 'Ada berkas yang bukan JPG, PNG, atau PDF.'
+    DRIVE_JENIS_TIDAK_SAH: 'Ada berkas yang bukan JPG, PNG, atau PDF.',
+    REVISI_DITUTUP: 'Masa perbaikan data sudah berakhir, jadi data tim tidak bisa diubah lagi.'
   };
   // [kunci, kolom database, judul, keterangan, boleh PDF, wajib untuk pemain baru]
   const BERKAS = [
@@ -55,6 +56,10 @@
   const adaV16 = () => Boolean(bisaUbahTim() && data.form_versi !== undefined);
   const wajibV2 = () => adaV16() && data.form_versi >= 2;
   let twBaru = null; // { f: File, path: '' }
+  // Migrasi 23/24: batas perbaikan data (ubah_sampai). Lewat batas: formulir disembunyikan; database juga menolak (REVISI_DITUTUP).
+  let ubahSampai = 0;
+  const revisiLewat = () => Boolean(ubahSampai && Date.now() >= ubahSampai);
+  const teksBatas = () => U.jadwalWib(ubahSampai - 60000);
 
   const galat = (t) => { $('#salah').textContent = t || ''; $('#salah').hidden = !t; };
   const teksGalat = (e) => { const k = Object.keys(PESAN_GALAT).find((x) => String(e && e.message).includes(x)); return k ? PESAN_GALAT[k] : ''; };
@@ -65,8 +70,11 @@
 
   async function muat(kabarSimpan) {
     if (!kode || !token) { gagalMuat('Tautannya tidak lengkap. Buka lagi tautan dari pesan WhatsApp panitia.'); return; }
+    const atur = DB.pengaturan().catch(() => ({}));
     try { data = await DB.ubahLihat(kode, token); }
     catch (e) { gagalMuat(teksGalat(e) || 'Data tim gagal dimuat. Cek koneksi lalu muat ulang halaman ini.'); return; }
+    const set = (await atur) || {};
+    ubahSampai = set.ubah_sampai ? new Date(set.ubah_sampai).getTime() : 0;
     Object.keys(berkas).forEach((k) => delete berkas[k]);
     cadanganBaru = false; desaBaru = null; timTerbuka = false; twBaru = null; gantiU.clear();
     gambar(kabarSimpan);
@@ -81,7 +89,7 @@
     const grup = (window.APP_CONFIG || {}).WA_GRUP;
     if (grup) { $('#wa-grup-link').href = grup; $('#wa-grup').hidden = false; }
 
-    const terverifikasi = d.status === 'terverifikasi', terkunci = terverifikasi && !bisaUbahTim();
+    const terverifikasi = d.status === 'terverifikasi', lewat = revisiLewat(), terkunci = lewat || (terverifikasi && !bisaUbahTim());
     const nCatatan = saran.tim.length + saran.pemain.reduce((n, p) => n + p.saran.length, 0);
     let kabar, kelas = 'pb-info';
     if (kabarSimpan === 'ganti') { kabar = '<b>Pemain pengganti tersimpan.</b> Berkasnya dicek otomatis, biasanya beberapa menit sampai satu jam. Selama dicek, status tim Menunggu; kalau semuanya sesuai, tim langsung terverifikasi lagi. Buka lagi tautan ini nanti untuk melihat hasilnya.'; kelas = 'pb-ok'; }
@@ -91,6 +99,10 @@
     else if (!ai || ai.akhir === 'galat') kabar = 'Berkas tim kamu sedang diperiksa. Kalau ada data yang ingin diubah, kamu tetap bisa mengubahnya di bawah.';
     else if (!nCatatan) kabar = 'Dari pemeriksaan berkas tidak ada yang perlu diperbaiki. Kalau ada data yang ingin diubah, ubah di bawah.';
     else { kabar = `<b>Ada ${nCatatan} catatan.</b> Perbaiki yang ditandai di bawah, lalu tekan <b>Simpan Perubahan</b>.`; kelas = 'pb-perlu'; }
+    if (lewat) {
+      kabar = `<b>Masa perbaikan data sudah berakhir</b> (${esc(teksBatas())}). Data tim tidak bisa diubah lagi. Status tim saat ini: <b>${terverifikasi ? 'Terverifikasi' : 'Menunggu'}</b>.`;
+      kelas = terverifikasi ? 'pb-ok' : 'pb-info';
+    } else if (ubahSampai) kabar += `<br><small>Perbaikan data bisa dilakukan sampai ${esc(teksBatas())}.</small>`;
     const k = $('#pb-kabar'); k.className = 'pb-kabar ' + kelas; k.innerHTML = kabar;
 
     const st = $('#pb-saran-tim');
@@ -294,6 +306,7 @@
     e.preventDefault();
     if (sibuk) return;
     galat('');
+    if (revisiLewat()) { galat(PESAN_GALAT.REVISI_DITUTUP); return; }
     const { ubah, unggah, tim } = perubahan();
     if (!ubah.length && !Object.keys(tim).length) { galat('Belum ada yang diubah. Ganti data atau unggah berkas baru dulu.'); return; }
     if (tim.nama_tim !== undefined && tim.nama_tim.length < 2) { galat(PESAN_GALAT.NAMA_TIM_TIDAK_VALID); return; }

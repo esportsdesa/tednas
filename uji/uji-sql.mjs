@@ -1058,6 +1058,33 @@ do $u$ begin
   assert exists (select 1 from public.tednas_tim where nama_tim = 'Tim Tambahan Admin'), 'admin tetap bisa menambah tim';
   assert exists (select 1 from public.tednas_pemain where nama = 'Pengganti Setelah Tutup'), 'ubah data tetap jalan setelah tutup';
 end $u$;
+-- @@MIGRASI24@@
+
+-- 26. Batas perbaikan data (migrasi 24): lewat ubah_sampai, ubah data lewat tautan ditolak (REVISI_DITUTUP); admin tetap bisa; tanpa batas = jalan lagi
+reset role;
+grant select on _g to authenticated;
+update public.tednas_pengaturan set ubah_sampai = now() - interval '1 minute' where id = 1;
+set uji.uid = '';
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), (select tok from _g), '[]'::jsonb, '{"nama_tim":"Tim Lewat Batas"}'::jsonb)`, "REVISI_DITUTUP", "anon")}
+${harusGagal(`select public.tednas_perbaiki_simpan((select kode from _g), (select tok from _g), ${q(JSON.stringify([{ urutan: 2, nama: "Lewat Batas" }]))})`, "REVISI_DITUTUP", "anon")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _g), repeat('a', 40), '[]'::jsonb, '{"nama_tim":"Tim Lewat Batas"}'::jsonb)`, "TAUTAN_TIDAK_SAH", "anon")}
+set uji.uid = '00000000-0000-0000-0000-00000000a001';
+set role authenticated;
+do $u$ begin
+  perform public.tednas_ubah_tim((select kode from _g), (select tok from _g), '[]'::jsonb, '{"nama_tim":"Tim Diubah Admin"}'::jsonb);
+end $u$;
+reset role;
+set uji.uid = '';
+update public.tednas_pengaturan set ubah_sampai = null where id = 1;
+set role anon;
+do $u$ begin
+  perform public.tednas_ubah_tim((select kode from _g), (select tok from _g), '[]'::jsonb, '{"nama_tim":"Tim Tanpa Batas"}'::jsonb);
+end $u$;
+reset role;
+do $u$ begin
+  assert (select nama_tim from public.tednas_tim where kode = (select kode from _g)) = 'Tim Tanpa Batas', 'tanpa batas: ubah data jalan lagi';
+  assert not exists (select 1 from public.tednas_pemain where nama = 'Lewat Batas'), 'perbaikan lewat batas tidak tersimpan';
+end $u$;
 \\echo SEMUA_LULUS
 `;
 
@@ -1079,6 +1106,7 @@ const migrasi20 = baca("supabase/migration-20-community-clash.sql");
 const migrasi21 = baca("supabase/migration-21-cadangan-2.sql");
 const migrasi22 = baca("supabase/migration-22-ganti-pemain.sql");
 const migrasi23 = baca("supabase/migration-23-tutup-revisi.sql");
+const migrasi24 = baca("supabase/migration-24-batas-revisi.sql");
 writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY verbose", "set client_min_messages = warning;", baca("uji/sql-tiruan-supabase.sql"), skema,
   "-- migrasi 8, 9, 10, 12, 13, 14 & 15 dua kali: harus aman dijalankan ulang", migrasi, migrasi, migrasi9, migrasi9, migrasi10, migrasi10, migrasi12, migrasi12, migrasi13, migrasi13, migrasi14, migrasi14, migrasi15, migrasi15, SQL_BANTU, uji, uji2.replace("-- @@MIGRASI13@@", () => `reset role;\n${migrasi13}`)
     .replace("-- @@MIGRASI16@@", () => `reset role;\n-- migrasi 16 dua kali (aman diulang), di atas data yang sudah ada\n${migrasi16}\n${migrasi16}`)
@@ -1088,7 +1116,8 @@ writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY ver
     .replace("-- @@MIGRASI20@@", () => `${migrasi20}\n${migrasi20}`)
     .replace("-- @@MIGRASI21@@", () => `reset role;\n-- migrasi 21 dua kali (aman diulang)\n${migrasi21}\n${migrasi21}`)
     .replace("-- @@MIGRASI22@@", () => `reset role;\n-- migrasi 22 dua kali (aman diulang)\n${migrasi22}\n${migrasi22}`)
-    .replace("-- @@MIGRASI23@@", () => `reset role;\n-- migrasi 23 dua kali (aman diulang)\n${migrasi23}\n${migrasi23}`)].join("\n")
+    .replace("-- @@MIGRASI23@@", () => `reset role;\n-- migrasi 23 dua kali (aman diulang)\n${migrasi23}\n${migrasi23}`)
+    .replace("-- @@MIGRASI24@@", () => `reset role;\n-- migrasi 24 dua kali (aman diulang)\n${migrasi24}\n${migrasi24}`)].join("\n")
   .replace(/^-- (\d+)\. (.*)$/gm, (_, n, t) => `\\echo LANGKAH ${n}: ${t}`));
 const NAMA = "tednas-uji-pg";
 const ssh = (cmd, input) => execFileSync("ssh", ["-o", "ConnectTimeout=15", "jot", cmd], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
@@ -1099,7 +1128,7 @@ try {
   catch (e) { console.error(`GAGAL:\n${e.stdout ?? ""}\n${e.stderr ?? e.message}`); process.exitCode = 1; }
   if (keluar !== undefined) {
     if (!keluar.includes("SEMUA_LULUS")) { console.error(keluar); process.exitCode = 1; }
-    else console.log("uji SQL lulus (skema + migrasi 8–23 di Postgres 17, 25 kelompok)");
+    else console.log("uji SQL lulus (skema + migrasi 8–24 di Postgres 17, 26 kelompok)");
   }
 } finally {
   try { ssh(`docker rm -f ${NAMA} >/dev/null 2>&1; true`); } catch { /* */ }
