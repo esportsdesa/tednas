@@ -4,7 +4,7 @@
   const MAKS_FOTO_ASLI = 25 * 1024 * 1024; // foto kamera dikecilkan dulu sebelum diunggah
   const FOTO = ['image/jpeg', 'image/png'];
   const PESAN_GALAT = {
-    PENDAFTARAN_TUTUP: 'Pendaftaran sedang ditutup.',
+    PENDAFTARAN_TUTUP: 'Pendaftaran sudah ditutup. Tim yang sudah terdaftar masih bisa memperbaiki data lewat tautan ubah data dari panitia.',
     PENDAFTARAN_BELUM_DIBUKA: 'Pendaftaran belum dibuka. Tunggu sampai jadwal buka ya.',
     WA_TIDAK_VALID: 'Nomor WA-nya belum benar. Contoh: 081234567890.',
     WILAYAH_TIDAK_VALID: 'Data wilayahnya bermasalah. Coba pilih ulang desamu.',
@@ -410,15 +410,31 @@
 
   (async () => {
     const set = await DB.pengaturan().catch(() => ({ pendaftaran_buka: true }));
+    const tutup = set.tutup_pada ? new Date(set.tutup_pada).getTime() : 0;
+    if (tutup && Date.now() >= tutup) { sudahTutup(set, tutup); return; }
     if (!set.pendaftaran_buka || (!DB.lokal && !captchaAktif)) { $('#tutup').hidden = false; return; }
     const buka = set.buka_mulai ? new Date(set.buka_mulai).getTime() : 0;
     if (Date.now() < buka) { tungguBuka(buka); return; }
     $('#form').hidden = false;
+    if (tutup) {
+      const k = $('#batas-tutup'); k.hidden = false;
+      k.textContent = `Pendaftaran ditutup ${U.jadwalWib(tutup - 60000)}. Kirim formulirnya sebelum batas itu ya.`;
+    }
     muatKomunitas();
     const r = U.pengajak.ambil();
     if (r) { $('#pengajak').value = r; cekPengajak(); }
     await muatProvinsi();
   })();
+
+  /* Lewat batas tutup: formulir tidak ditampilkan; tim yang sudah terdaftar diarahkan ke tautan ubah data. */
+  function sudahTutup(set, tutup) {
+    const k = $('#tutup'); k.hidden = false;
+    const ubah = set.ubah_sampai ? new Date(set.ubah_sampai).getTime() : 0;
+    k.innerHTML = `Pendaftaran sudah ditutup ${esc(U.jadwalWib(tutup - 60000))}.` +
+      (ubah && Date.now() < ubah
+        ? `<small>Tim yang sudah terdaftar masih bisa memperbaiki data sampai ${esc(U.jadwalWib(ubah - 60000))} lewat tautan ubah data dari panitia. Kabar terbarunya ada di Instagram @esportsdesa.official.</small>`
+        : `<small>Kabar terbarunya ada di Instagram @esportsdesa.official.</small>`);
+  }
 
   /* Sebelum jadwal: tampilkan hitung mundur, lalu muat ulang halaman tepat saat dibuka. */
   function tungguBuka(buka) {
