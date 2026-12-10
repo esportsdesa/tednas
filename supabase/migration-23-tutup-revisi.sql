@@ -6,6 +6,8 @@
 -- ubah_sampai : batas perbaikan data lewat tautan ubah data. Di migrasi ini hanya disimpan & ditampilkan;
 --               penjaga di tednas_ubah_tim menyusul (migrasi 24) sebelum 15 Des.
 -- Kosongkan (null) = tanpa batas. Idempoten.
+-- 11 Des 2026 00.14 WIB (user): pendaftaran DIPERPANJANG sampai 11 Des 00.59 WIB → produksi tutup_pada = 2026-12-11 01:00+07
+-- (UPDATE langsung). Jangan jalankan ulang migrasi ini di produksi tanpa menyesuaikan nilai di bawah.
 
 alter table public.tednas_pengaturan
   add column if not exists tutup_pada timestamptz,
