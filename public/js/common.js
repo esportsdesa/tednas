@@ -162,6 +162,27 @@
     document.body.append(f);
   }
 
+  /* Migrasi 23: setelah pendaftaran ditutup (tutup_pada lewat / sakelar admin), tombol "Daftarkan Tim Desamu" di halaman
+     mana pun berubah jadi info penutupan, dan baris "Pendaftaran GRATIS" diganti. Halaman tanpa tombol itu tidak memanggil DB. */
+  async function tandaiTutup() {
+    const tombol = document.querySelectorAll('a.btn[href="daftar.html"]');
+    if (!tombol.length || !window.DB) return;
+    const set = await window.DB.pengaturan().catch(() => null);
+    if (!set) return;
+    const tutup = set.tutup_pada ? new Date(set.tutup_pada).getTime() : 0;
+    if (set.pendaftaran_buka && !(tutup && Date.now() >= tutup)) return;
+    tombol.forEach((a) => {
+      const s = document.createElement('span');
+      s.className = a.className + ' btn-tutup'; s.setAttribute('aria-disabled', 'true');
+      s.textContent = 'Pendaftaran Sudah Ditutup';
+      a.replaceWith(s);
+    });
+    document.querySelectorAll('.gratis').forEach((g) => {
+      g.textContent = tutup && Date.now() >= tutup ? `Pendaftaran sudah ditutup ${U.jadwalWib(tutup - 60000)}.` : 'Pendaftaran sedang ditutup.';
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', pasangKerangka);
+  document.addEventListener('DOMContentLoaded', tandaiTutup);
   window.U = U;
 })();

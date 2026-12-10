@@ -56,6 +56,7 @@ p { margin: 0 0 .8em; }
 .btn-bahaya-isi:hover { background: #8f1e18; border-color: #8f1e18; }
 .btn-kecil { padding: 6px 12px; font-size: 13px; }
 .btn-emas.btn-kecil { padding: 8px 18px; }
+.btn.btn-tutup, .btn.btn-tutup:hover { cursor: default; background: #d9d4e6; color: #4a3d63; text-decoration: none; }
 .tombol-baris { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .tautan { background: none; border: 0; padding: 4px 0; font: 700 14.5px var(--isi); color: var(--ungu); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .tautan:hover { color: var(--magenta); }
