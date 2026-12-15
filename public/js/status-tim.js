@@ -42,7 +42,7 @@
     $('#s-grup').textContent = angka(semua.filter((t) => grup.belum.has(t.kode)).length);
     const lama = Date.now() - grup.pada.getTime() > 6 * 3600e3;
     $('#grup-catatan').textContent = `Belum ada kapten atau pemain dari tim ini yang terlihat di grup peserta dengan nomor yang didaftarkan. ` +
-      `Dicek ${jamWib(grup.pada, lama)} WIB${lama ? '' : ', diperbarui tiap 10 menit'}. Sudah gabung? Namamu hilang dari daftar ini pada pengecekan berikutnya.`;
+      `Dicek ${jamWib(grup.pada, lama)} WIB${lama ? '' : ', diperbarui tiap 10 menit'}. Sudah gabung? Nama timmu hilang dari daftar ini pada pengecekan berikutnya.`;
   }
 
   async function muat() {
