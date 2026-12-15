@@ -32,7 +32,7 @@ p { margin: 0 0 .8em; }
 .merek { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 400 26px/1 var(--judul); letter-spacing: .04em; }
 .merek b { font-weight: 400; color: var(--emas); margin-left: 6px; }
 .nav nav { margin-left: auto; display: flex; align-items: center; gap: 18px; }
-.nav nav a:not(.btn) { color: #e0dcf6; text-decoration: none; font-weight: 600; font-size: 14px; padding: 6px 0; }
+.nav nav a:not(.btn) { color: #e0dcf6; text-decoration: none; font-weight: 600; font-size: 14px; padding: 6px 0; white-space: nowrap; }
 .nav nav a:not(.btn):hover, .nav nav a[aria-current] { color: var(--emas); }
 .nav-tombol { display: none; margin-left: auto; background: none; border: 0; padding: 10px; cursor: pointer; }
 .nav-tombol span { display: block; width: 24px; height: 2px; background: #fff; margin: 5px 0; }
@@ -380,7 +380,7 @@ dialog h3 { color: var(--ungu-tua); margin-bottom: 8px; font-size: 18px; font-we
   .match-daftar, .batang { grid-template-columns: minmax(0, 1fr); }
   .hero-karakter { width: 30vw; bottom: 8px; opacity: .55; }
 }
-@media (max-width: 860px) {
+@media (max-width: 1020px) { /* 6 menu + tombol daftar butuh ~1000px */
   .nav-tombol { display: block; }
   .nav nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 4px; background: var(--malam); padding: 10px 16px 16px; }
   .nav.buka nav { display: flex; }
@@ -456,3 +456,22 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .tw-alat input[type=range] { width: 100%; accent-color: var(--ungu); }
 .tw-pilih { cursor: pointer; justify-self: start; }
 .tw-tombol { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ---------- Status Tim (status-tim.html) ---------- */
+.st-gabung { max-width: none; margin: 0 0 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.st-gabung p { flex: 1 1 320px; margin: 0; }
+.st-segar { font-size: 13px; color: var(--teks-2); margin: -6px 0 14px; }
+.dua-daftar { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; }
+.st-jumlah { font: 400 28px/1 var(--judul); margin-left: 6px; }
+.st-jumlah.terverifikasi { color: var(--hijau); }
+.st-jumlah.menunggu { color: #8a6400; }
+.st-catatan { font-size: 13.5px; color: var(--teks-2); margin: -4px 0 12px; }
+.st-gulir { max-height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.st-prov { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 10px; background: #fff; font: 800 12.5px/1.3 var(--isi); text-transform: uppercase; letter-spacing: .04em; color: var(--ungu-tua); margin: 0; padding: 12px 0 5px; border-bottom: 2px solid var(--ungu-tua); }
+.st-prov span { color: var(--teks-2); }
+.st-daftar { list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px; }
+.st-daftar li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--kabut); }
+.st-tim { min-width: 0; overflow-wrap: anywhere; }
+.st-tim small { display: block; color: var(--teks-2); font-size: 12px; }
+.st-kota { flex: 0 1 45%; color: var(--teks-2); font-size: 13px; text-align: right; }
+@media (max-width: 800px) { .dua-daftar { grid-template-columns: 1fr; } }

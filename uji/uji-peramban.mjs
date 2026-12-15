@@ -92,6 +92,12 @@ async function supabase(req, res, u) {
     return kirim(200, { kode: t.kode, komunitas: b.p_komunitas ?? null, pengajak: b.p_pengajak ?? null });
   }
   // Migrasi 19: kode tim pengajak dicek ke data publik tim.
+  if (u.pathname === "/sb/rest/v1/tednas_tim_publik" && !u.searchParams.get("kode")) {
+    // Halaman Status Tim: semua tim per 1000 baris (offset/limit dari supabase-js .range()).
+    const dari = Number(u.searchParams.get("offset") || 0), n = Number(u.searchParams.get("limit") || 1000);
+    return kirim(200, TIM_STATUS.slice(dari, dari + n));
+  }
+  if (u.pathname === "/sb/rest/v1/rpc/tednas_grup_publik") return kirim(200, GRUP_STATUS);
   if (u.pathname === "/sb/rest/v1/tednas_tim_publik") {
     return kirim(200, u.searchParams.get("kode") === "eq.TED-00054"
       ? [{ kode: "TED-00054", nama_tim: "DESA CIRINTEN", desa: "Cirinten", kabupaten: "Kabupaten Lebak", status: "terverifikasi" }] : []);
@@ -221,6 +227,13 @@ async function isiFormulir({ tim, wa, awal, cadangan = false, jalur = "/daftar" 
   await halaman.waitForFunction(() => document.querySelector("[name='cf-turnstile-response']")?.value, null, { timeout: 30000 });
 }
 
+// Halaman Status Tim: 1.205 tim (lebih dari satu halaman 1000 baris). Tiap 3 tim satu di Jawa Timur, tiap 4 tim satu belum terverifikasi.
+const TIM_STATUS = Array.from({ length: 1205 }, (_, i) => {
+  const k = String(i + 1).padStart(5, "0"), jatim = i % 3 === 0;
+  return { kode: `TED-${k}`, nama_tim: i === 8 ? "Garuda <b>Desa</b>" : `Tim ${k}`, prov_kode: jatim ? "35" : "11", provinsi: jatim ? "JAWA TIMUR" : "ACEH",
+    kabupaten: i === 7 ? "Kabupaten Aceh Barat Daya" : jatim ? "Kabupaten Malang" : "Kabupaten Aceh Besar", desa: `Desa ${k}`, status: i % 4 === 3 ? "menunggu" : "terverifikasi" };
+});
+const GRUP_STATUS = { pada: new Date(Date.now() - 5 * 60e3).toISOString(), dicek: 1205, belum: ["TED-00004", "TED-00008", "TED-01200"] };
 // Link grup WhatsApp diambil dari config.js asli: uji ikut memastikan link-nya terisi.
 const WA_GRUP = /WA_GRUP: '([^']+)'/.exec(readFileSync(join(PUBLIK, "js/config.js"), "utf8"))[1];
 
@@ -527,6 +540,38 @@ await uji("kode tim pengajak (migrasi 19): daftar?r=ted-54 terisi & dicek → te
   await halaman.waitForTimeout(450);
   await halaman.click("#lanjut");
   await halaman.waitForSelector("#pemain-berkas .blok-pemain");
+});
+
+await uji("status tim: terverifikasi / belum per provinsi + kabupaten, tim belum masuk grup WA, tautan grup, cari & saring", async () => {
+  await halaman.goto(`${ASAL}/status-tim`);
+  await halaman.waitForFunction(() => document.querySelector("#s-total").textContent === "1.205");
+  assert.equal(await halaman.textContent("#s-ver"), "904");
+  assert.equal(await halaman.textContent("#s-belum"), "301");
+  assert.equal(await halaman.textContent("#s-grup"), "3");
+  assert.equal(await halaman.locator("#d-ver li").count(), 904);
+  assert.equal(await halaman.locator("#d-belum li").count(), 301);
+  assert.equal(await halaman.locator("#d-grup li").count(), 3);
+  assert.equal(await halaman.getAttribute("#gabung-link", "href"), WA_GRUP);
+  assert.equal(await halaman.getAttribute("#gabung-link2", "href"), WA_GRUP);
+  assert.equal(await halaman.isVisible("#gabung"), true);
+  // Kabupaten/kota tampil, dikelompokkan per provinsi; nama tim di-escape.
+  assert.equal(await halaman.locator("#d-belum li", { hasText: "TED-00008" }).locator(".st-kota").textContent(), "Kabupaten Aceh Barat Daya");
+  assert.equal(await halaman.locator("#d-ver li", { hasText: "TED-00009" }).locator(".st-tim b").textContent(), "Garuda <b>Desa</b>");
+  assert.deepEqual(await halaman.locator("#d-belum .st-prov").evaluateAll((h) => h.map((x) => x.firstChild.textContent.trim())), ["ACEH", "JAWA TIMUR"]);
+  assert.match(await halaman.textContent("#grup-catatan"), /Dicek \d{2}\.\d{2} WIB, diperbarui tiap 10 menit/);
+  assert.match(await halaman.textContent("#segar"), /Diperbarui \d{2}\.\d{2} WIB/);
+  // Cari & saring berlaku untuk ketiga daftar.
+  await halaman.fill("#cari", "barat daya");
+  await halaman.waitForFunction(() => document.querySelectorAll("#d-belum li").length === 1);
+  assert.equal(await halaman.locator("#d-ver li").count(), 0);
+  assert.equal(await halaman.locator("#d-grup li").count(), 1);
+  await halaman.fill("#cari", "");
+  await halaman.selectOption("#f-prov", "35");
+  await halaman.waitForFunction(() => document.querySelectorAll("#d-ver li").length === 301);
+  assert.equal(await halaman.locator("#d-belum li").count(), 101);
+  assert.deepEqual(await halaman.locator("#d-grup li .st-tim small").allTextContents(), ["TED-00004"]);
+  // Menu situs memuat Status Tim dan menandai halaman ini.
+  assert.equal(await halaman.getAttribute('.nav a[href="status-tim.html"]', "aria-current"), "page");
 });
 
 await uji("tanpa galat skrip di halaman", async () => { assert.deepEqual(galatKonsol, []); });

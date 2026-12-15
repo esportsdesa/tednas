@@ -1085,6 +1085,49 @@ do $u$ begin
   assert (select nama_tim from public.tednas_tim where kode = (select kode from _g)) = 'Tim Tanpa Batas', 'tanpa batas: ubah data jalan lagi';
   assert not exists (select 1 from public.tednas_pemain where nama = 'Lewat Batas'), 'perbaikan lewat batas tidak tersimpan';
 end $u$;
+-- @@MIGRASI25@@
+
+-- 27. Status grup WA (migrasi 25): hanya admin yang menyimpan; publik hanya melihat kode tim yang belum di grup + jam cek
+reset role;
+set uji.uid = '';
+create temp table _kg as select kode from public.tednas_tim order by kode limit 3;
+grant select on _kg to anon, authenticated;
+do $u$ begin
+  assert (public.tednas_grup_publik()->>'pada') is null, 'belum pernah dicek: pada kosong';
+  assert json_array_length(public.tednas_grup_publik()->'belum') = 0, 'belum pernah dicek: daftar kosong';
+end $u$;
+${harusGagal(`select public.tednas_grup_simpan('{}'::jsonb)`, "permission denied", "anon")}
+${harusGagal(`select count(*) from public.tednas_grup`, "permission denied", "anon")}
+${harusGagal(`select count(*) from public.tednas_grup_cek`, "permission denied", "anon")}
+set uji.uid = '00000000-0000-0000-0000-0000000000b9';
+${harusGagal(`select public.tednas_grup_simpan('{}'::jsonb)`, "KHUSUS_ADMIN", "authenticated")}
+set uji.uid = '00000000-0000-0000-0000-00000000a001';
+${harusGagal(`select public.tednas_grup_simpan('[]'::jsonb)`, "DATA_SALAH", "authenticated")}
+set role authenticated;
+do $u$ declare k text[]; n int; begin
+  select array_agg(kode order by kode) into k from _kg;
+  n := public.tednas_grup_simpan(jsonb_build_object(k[1], true, k[2], false, k[3], 'ya', 'TED-TIDAK-ADA', false), '2026-12-11 10:00+07');
+  assert n = 2, 'dua tim tersimpan (bukan boolean & kode tak dikenal dilewati), dapat ' || n;
+  n := public.tednas_grup_simpan(jsonb_build_object(k[1], true, k[2], false));
+  assert n = 0, 'tanpa perubahan = tidak ada baris ditulis, dapat ' || n;
+  n := public.tednas_grup_simpan(jsonb_build_object(k[2], true, k[3], false), now() + interval '1 day');
+  assert n = 2, 'satu berubah + satu baru = 2, dapat ' || n;
+end $u$;
+reset role;
+set uji.uid = '';
+set role anon;
+do $u$ declare r json; begin
+  r := public.tednas_grup_publik();
+  assert (r->>'dicek')::int = 3, 'tiga tim tercatat';
+  assert json_array_length(r->'belum') = 1 and (r->'belum'->>0) = (select max(kode) from _kg), 'hanya tim ketiga yang belum di grup';
+  assert (r->>'pada')::timestamptz <= now(), 'jam cek tidak boleh di masa depan';
+  assert r::text !~ '[0-9]{10,}', 'tanpa nomor WA';
+end $u$;
+reset role;
+delete from public.tednas_tim where kode = (select max(kode) from _kg);
+do $u$ begin
+  assert json_array_length(public.tednas_grup_publik()->'belum') = 0, 'tim dihapus = ikut hilang dari daftar';
+end $u$;
 \\echo SEMUA_LULUS
 `;
 
@@ -1107,6 +1150,7 @@ const migrasi21 = baca("supabase/migration-21-cadangan-2.sql");
 const migrasi22 = baca("supabase/migration-22-ganti-pemain.sql");
 const migrasi23 = baca("supabase/migration-23-tutup-revisi.sql");
 const migrasi24 = baca("supabase/migration-24-batas-revisi.sql");
+const migrasi25 = baca("supabase/migration-25-status-grup.sql");
 writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY verbose", "set client_min_messages = warning;", baca("uji/sql-tiruan-supabase.sql"), skema,
   "-- migrasi 8, 9, 10, 12, 13, 14 & 15 dua kali: harus aman dijalankan ulang", migrasi, migrasi, migrasi9, migrasi9, migrasi10, migrasi10, migrasi12, migrasi12, migrasi13, migrasi13, migrasi14, migrasi14, migrasi15, migrasi15, SQL_BANTU, uji, uji2.replace("-- @@MIGRASI13@@", () => `reset role;\n${migrasi13}`)
     .replace("-- @@MIGRASI16@@", () => `reset role;\n-- migrasi 16 dua kali (aman diulang), di atas data yang sudah ada\n${migrasi16}\n${migrasi16}`)
@@ -1117,7 +1161,8 @@ writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY ver
     .replace("-- @@MIGRASI21@@", () => `reset role;\n-- migrasi 21 dua kali (aman diulang)\n${migrasi21}\n${migrasi21}`)
     .replace("-- @@MIGRASI22@@", () => `reset role;\n-- migrasi 22 dua kali (aman diulang)\n${migrasi22}\n${migrasi22}`)
     .replace("-- @@MIGRASI23@@", () => `reset role;\n-- migrasi 23 dua kali (aman diulang)\n${migrasi23}\n${migrasi23}`)
-    .replace("-- @@MIGRASI24@@", () => `reset role;\n-- migrasi 24 dua kali (aman diulang)\n${migrasi24}\n${migrasi24}`)].join("\n")
+    .replace("-- @@MIGRASI24@@", () => `reset role;\n-- migrasi 24 dua kali (aman diulang)\n${migrasi24}\n${migrasi24}`)
+    .replace("-- @@MIGRASI25@@", () => `reset role;\n-- migrasi 25 dua kali (aman diulang)\n${migrasi25}\n${migrasi25}`)].join("\n")
   .replace(/^-- (\d+)\. (.*)$/gm, (_, n, t) => `\\echo LANGKAH ${n}: ${t}`));
 const NAMA = "tednas-uji-pg";
 const ssh = (cmd, input) => execFileSync("ssh", ["-o", "ConnectTimeout=15", "jot", cmd], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
@@ -1128,7 +1173,7 @@ try {
   catch (e) { console.error(`GAGAL:\n${e.stdout ?? ""}\n${e.stderr ?? e.message}`); process.exitCode = 1; }
   if (keluar !== undefined) {
     if (!keluar.includes("SEMUA_LULUS")) { console.error(keluar); process.exitCode = 1; }
-    else console.log("uji SQL lulus (skema + migrasi 8–24 di Postgres 17, 26 kelompok)");
+    else console.log("uji SQL lulus (skema + migrasi 8–25 di Postgres 17, 27 kelompok)");
   }
 } finally {
   try { ssh(`docker rm -f ${NAMA} >/dev/null 2>&1; true`); } catch { /* */ }

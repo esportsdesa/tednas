@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status Verifikasi Tim | TEDNas 2027</title>
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="img/ikon-192.png">
+<link rel="apple-touch-icon" href="img/ikon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<div class="halaman-kepala"><div class="isi">
+  <h1>STATUS VERIFIKASI TIM</h1>
+  <p>Daftar tim yang sudah terverifikasi dan yang belum, lengkap dengan kabupaten/kotanya, serta tim yang belum masuk grup WhatsApp peserta. Data diperbarui otomatis.</p>
+</div></div>
+<main class="halaman">
+  <div class="ringkas">
+    <div><b id="s-total">-</b><span>tim terdaftar</span></div>
+    <div><b id="s-ver">-</b><span>terverifikasi</span></div>
+    <div><b id="s-belum">-</b><span>belum terverifikasi</span></div>
+    <div id="s-grup-kotak" hidden><b id="s-grup">-</b><span>belum masuk grup WA</span></div>
+  </div>
+
+  <div class="wa-grup st-gabung" id="gabung" hidden>
+    <p><b>Semua tim wajib punya wakil di grup WhatsApp peserta.</b><br>Jadwal, pembagian bracket, dan pengumuman turnamen hanya dikirim di sana. Cukup kapten atau salah satu pemain yang bergabung, pakai nomor WhatsApp yang didaftarkan.</p>
+    <a class="btn btn-wa" id="gabung-link" href="#" target="_blank" rel="noopener">Gabung Grup WhatsApp Peserta</a>
+  </div>
+
+  <div class="saring">
+    <input type="search" id="cari" placeholder="Cari nama tim, kode, atau kabupaten/kota" aria-label="Cari tim">
+    <select id="f-prov" aria-label="Saring provinsi"><option value="">Semua provinsi</option></select>
+  </div>
+  <p class="st-segar" id="segar" aria-live="polite">Memuat...</p>
+
+  <div class="dua-daftar">
+    <section class="kartu" aria-labelledby="j-ver">
+      <h2 id="j-ver">Terverifikasi <span class="st-jumlah terverifikasi" id="n-ver"></span></h2>
+      <div class="st-gulir" id="d-ver" tabindex="0" aria-label="Daftar tim terverifikasi"><p class="kosong">Memuat...</p></div>
+    </section>
+    <section class="kartu" aria-labelledby="j-belum">
+      <h2 id="j-belum">Belum terverifikasi <span class="st-jumlah menunggu" id="n-belum"></span></h2>
+      <p class="st-catatan">Berkasnya masih dicek atau masih ada yang perlu diperbaiki. Kapten bisa memperbaiki lewat tautan ubah data dari panitia.</p>
+      <div class="st-gulir" id="d-belum" tabindex="0" aria-label="Daftar tim belum terverifikasi"><p class="kosong">Memuat...</p></div>
+    </section>
+  </div>
+
+  <section class="kartu" id="k-grup" aria-labelledby="j-grup" hidden>
+    <h2 id="j-grup">Belum masuk grup WhatsApp <span class="st-jumlah menunggu" id="n-grup"></span></h2>
+    <p class="st-catatan" id="grup-catatan">Belum ada kapten atau pemain dari tim ini yang terlihat di grup peserta dengan nomor yang didaftarkan. Segera gabung lewat tombol di atas.</p>
+    <p class="st-catatan"><a class="tautan" id="gabung-link2" href="#" target="_blank" rel="noopener">Gabung Grup WhatsApp Peserta</a></p>
+    <div class="st-gulir" id="d-grup" tabindex="0" aria-label="Daftar tim belum masuk grup WhatsApp"><p class="kosong">Memuat...</p></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/db.js"></script>
+<script src="js/common.js"></script>
+<script src="js/status-tim.js"></script>
+</body>
+</html>

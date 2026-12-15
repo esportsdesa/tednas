@@ -129,7 +129,7 @@
     setTimeout(() => d.remove(), 5000);
   };
 
-  const MENU = [['index.html', 'Beranda'], ['peraturan.html', 'Peraturan'], ['rekap.html', 'Rekap Tim'], ['pertandingan.html', 'Pertandingan'], ['index.html#galeri', 'Galeri']];
+  const MENU = [['index.html', 'Beranda'], ['peraturan.html', 'Peraturan'], ['rekap.html', 'Rekap Tim'], ['status-tim.html', 'Status Tim'], ['pertandingan.html', 'Pertandingan'], ['index.html#galeri', 'Galeri']];
 
   function pasangKerangka() {
     const kini = location.pathname.split('/').pop().replace('.html', '') || 'index';

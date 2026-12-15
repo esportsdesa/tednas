@@ -81,6 +81,17 @@
           .order('created_at', { ascending: false }).range(o.dari, o.dari + o.jumlah - 1);
         const r = cek(await q); return { baris: r.data || [], total: r.count || 0 };
       },
+      /* Halaman Status Tim: semua tim (tanpa data pribadi), per 1000 baris. */
+      async timSemuaPublik() {
+        const semua = [];
+        for (let dari = 0; ; dari += 1000) {
+          const b = cek(await sb.from('tednas_tim_publik').select('kode,nama_tim,prov_kode,provinsi,kabupaten,desa,status').order('kode').range(dari, dari + 999));
+          semua.push(...b); if (b.length < 1000) break;
+        }
+        return semua;
+      },
+      /* Kode tim yang belum punya perwakilan di grup WA (migrasi 25). null = belum tersedia → bagian grup disembunyikan. */
+      async grupPublik() { const r = await sb.rpc('tednas_grup_publik'); return r.error ? null : r.data; },
       async matchPublik(o) {
         let q = sb.from('tednas_match_publik').select('*', { count: 'exact' });
         if (o.fase) q = q.eq('fase', o.fase);
@@ -258,6 +269,8 @@
       },
       async setKomunitasTim(timId, komunitasId) { tulis('tim', tim().map((t) => (t.id === timId ? { ...t, komunitas_id: komunitasId } : t))); },
       async timPublik(o) { const a = saring(o); return { baris: a.slice(o.dari, o.dari + o.jumlah).map(pub), total: a.length }; },
+      async timSemuaPublik() { return tim().map(pub); },
+      async grupPublik() { return baca('grup', null); },
       async matchPublik(o) {
         const a = urut(match().filter((m) => (!o.fase || m.fase === o.fase) && (!o.prov || m.prov_kode === o.prov))).map(gabungMatch);
         const dari = o.dari || 0; return { baris: a.slice(dari, dari + (o.jumlah || 1000)), total: a.length };
