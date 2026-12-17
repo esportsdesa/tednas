@@ -475,3 +475,29 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .st-tim small { display: block; color: var(--teks-2); font-size: 12px; }
 .st-kota { flex: 0 1 45%; color: var(--teks-2); font-size: 13px; text-align: right; }
 @media (max-width: 800px) { .dua-daftar { grid-template-columns: 1fr; } }
+
+/* ---------- Lapor Hasil (lapor.html) ---------- */
+.lp-kepala { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.lp-laga.aktif { border: 2px solid var(--ungu); }
+.lp-babak { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 800; color: var(--teks-2); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; }
+.lp-lawan { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
+.lp-skor { font: 400 30px/1 var(--judul); color: var(--ungu-tua); margin-left: 8px; }
+.lp-jam { font-weight: 700; color: var(--ungu); margin: 4px 0 0; }
+.lp-room { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 12px 0 0; padding: 10px 12px; background: var(--kabut); border-radius: 3px; }
+.lp-room small { display: block; font-size: 12px; font-weight: 600; color: var(--teks-2); }
+.lp-room b { font: 700 20px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; }
+.lp-room p { flex-basis: 100%; margin: 0; font-size: 13.5px; }
+.lp-kirim { display: grid; gap: 10px; margin-top: 14px; }
+.lp-kirim .btn { width: 100%; }
+.lp-kiriman { margin: 12px 0 0; padding: 10px 12px; border-left: 4px solid; font-size: 14.5px; font-weight: 600; }
+.lp-kiriman.antre { border-color: var(--emas); background: rgba(247, 200, 67, .14); }
+.lp-kiriman.ok { border-color: var(--hijau); background: rgba(18, 113, 74, .08); color: var(--hijau); }
+.lp-kiriman.tolak { border-color: var(--merah); background: rgba(179, 38, 30, .07); color: #7d1c16; }
+.lp-keberatan { margin-top: 14px; }
+.lp-keberatan summary { cursor: pointer; font-weight: 700; color: var(--ungu); }
+.lp-keberatan textarea { width: 100%; font: 500 15px/1.4 var(--isi); padding: 10px 12px; border: 1.5px solid var(--garis); border-radius: 3px; margin-top: 5px; }
+.lp-keberatan .jatuhan { margin: 0 0 10px; }
+.lp-petunjuk summary { cursor: pointer; font-weight: 800; color: var(--ungu-tua); }
+.lp-petunjuk ul { margin: 10px 0 0; padding-left: 20px; font-size: 14.5px; }
+.lencana.bahaya { color: var(--merah); }
+.lp-hint { color: var(--teks-2); font-weight: 600; }

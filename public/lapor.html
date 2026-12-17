@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lapor Hasil | TEDNas 2027</title>
+<meta name="description" content="Kapten tim TEDNas 2027: lihat lawan, jadwal, dan room, lalu kirim screenshot kemenangan.">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="img/ikon-192.png">
+<link rel="apple-touch-icon" href="img/ikon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<div class="halaman-kepala"><div class="isi">
+  <h1>LAPOR HASIL</h1>
+  <p>Untuk kapten tim. Lihat lawan, jadwal, dan room laga timmu, lalu kirim screenshot kemenangan. Hasilnya diperiksa AI wasit dan langsung masuk ke bagan.</p>
+</div></div>
+
+<main class="halaman">
+  <div class="form-sempit">
+    <form id="masuk" class="kartu" novalidate hidden>
+      <h2>Buka laga timmu</h2>
+      <label class="isian">Kode tim
+        <input type="text" id="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TED-00123" maxlength="16">
+        <small>Ada di bukti pendaftaran. Lupa? Cari nama timmu di <a href="status-tim">Status Tim</a>.</small>
+      </label>
+      <label class="isian">Nomor WhatsApp kapten
+        <input type="tel" id="wa" inputmode="tel" autocomplete="off" placeholder="0812...">
+        <small>Nomor kapten yang dipakai saat mendaftar. Tidak ada kode yang dikirim.</small>
+      </label>
+      <p class="salah" id="masuk-salah" role="alert" hidden></p>
+      <button type="submit" class="btn btn-emas" id="masuk-tombol">Buka Laga Timku</button>
+    </form>
+
+    <p class="tutup-box" id="muat">Memuat...</p>
+
+    <section id="tim" hidden>
+      <div class="pb-tim lp-kepala">
+        <div><span class="pb-kode" id="tim-kode"></span><b id="tim-nama"></b></div>
+        <button type="button" class="tautan" id="keluar">Ganti tim</button>
+      </div>
+      <p class="st-segar" id="segar" aria-live="polite"></p>
+      <div id="nasib"></div>
+      <div id="laga"></div>
+    </section>
+
+    <details class="kartu lp-petunjuk">
+      <summary>Screenshot yang diterima AI wasit</summary>
+      <ul>
+        <li>Dikirim <b>tim yang menang</b>, satu kali per game.</li>
+        <li>Layar hasil akhir: tulisan <b>VICTORY</b> dan statistik kedua tim terlihat utuh, nickname terbaca.</li>
+        <li>Ambil langsung dari HP. Jangan difoto dari layar lain, dipotong, atau diedit.</li>
+        <li>Jangan ganti nickname selama turnamen: AI mencocokkannya dengan data timmu.</li>
+        <li>Ditolak dua kali padahal timmu menang? Tekan <b>Minta Wasit Memeriksa</b>.</li>
+      </ul>
+    </details>
+  </div>
+</main>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/lapor.js"></script>
+</body>
+</html>
