@@ -8,6 +8,8 @@
   // Uji lokal boleh menunjuk API lain lewat ?api=...; situs asli selalu ke MZone produksi.
   const API = (lokal && new URLSearchParams(location.search).get('api')) || C.MZONE_API || 'https://jaring-ai.com/mzone/api/v1';
   const KUNCI = 'tednas_lapor_token';
+  // 17 Des 2026: kapten yang salah mengisi nomor saat daftar minta panitia mengganti (admin: tombol Ganti di kolom WA).
+  const SALAH_NOMOR = 'Nomor kapten salah waktu daftar? Minta panitia menggantinya di grup WhatsApp peserta: tulis kode tim dan nomor kapten yang benar, kirim dari nomor salah satu pemain timmu.';
   const SEGAR_CEPAT = 6000, SEGAR_BIASA = 60000;
   let token = localStorage.getItem(KUNCI), tim = null, tunda = null, sibuk = false;
 
@@ -134,7 +136,7 @@
       const r = await api('/tednas/lapor/masuk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: $('#kode').value, phone: $('#wa').value }) });
       token = r.token; tim = r.team; localStorage.setItem(KUNCI, token); gambar(); jadwalkan();
     } catch (e) {
-      s.textContent = e.message; s.hidden = false;
+      s.textContent = e.message + (/bukan nomor kapten/i.test(e.message) ? ' ' + SALAH_NOMOR : ''); s.hidden = false;
     } finally { b.disabled = false; b.textContent = 'Buka Laga Timku'; }
   });
 

@@ -225,6 +225,47 @@
     } catch (e) { if (w) w.close(); U.pesan('Pesan WA gagal disiapkan: ' + e.message, 'gagal'); }
   }
 
+  /* ---------- Ganti nomor kapten (17 Des 2026): kapten salah mengisi nomor, jadi tidak bisa masuk Lapor/Bagan ----------
+     Kode tim publik; nomor kapten = kunci masuk Lapor. Admin mencocokkan pengirim permintaan dengan nomor pemain lain di tim. */
+  let timWa = null;
+  const waTampil = (w) => (w ? '0' + String(w).replace(/^62/, '') : '');
+  const GALAT_WA = {
+    WA_TIDAK_VALID: 'Nomor belum benar. Contoh: 0812xxxxxxx.',
+    WA_SUDAH_ADA: 'Nomor ini sudah tercatat sebagai nomor kapten tim lain. Cek dulu ke tim itu sebelum memindahkannya.',
+    BUKAN_ADMIN: 'Sesi admin habis. Muat ulang halaman lalu masuk lagi.'
+  };
+  function bukaGantiWa(t) {
+    timWa = t;
+    const lain = t.pemain.filter((p) => p.urutan > 1 && p.wa);
+    $('#d-wa-tim').innerHTML = `<b>${esc(t.kode)} · ${esc(t.nama_tim)}</b><br>Kapten: ${esc(t.nama_kapten)} · nomor sekarang <b>${esc(waTampil(t.wa_kapten))}</b>`;
+    $('#d-wa-cek').innerHTML = 'Kode tim bisa dilihat semua orang, dan nomor kapten adalah kunci masuk Lapor tim ini. Ganti hanya kalau permintaannya datang dari orang tim ini. '
+      + (lain.length
+        ? `Cocokkan pengirimnya dengan nomor pemain lain di tim ini: ${lain.map((p) => `<b>${esc(waTampil(p.wa))}</b> (${esc(p.nama)})`).join(', ')}.`
+        : 'Tim ini tidak mencatat nomor pemain lain (formulir lama). Cocokkan nama pengirim dengan nama pemain di tim ini.')
+      + ' Sesudah disimpan, MZone ikut berubah paling lama 10 menit. Sesudah itu kapten masuk esportsdesa.id/lapor pakai nomor baru.';
+    $('#d-wa-baru').value = '';
+    $('#d-wa-salah').hidden = true;
+    $('#d-wa').showModal();
+    $('#d-wa-baru').focus();
+  }
+  $('#d-wa-simpan').onclick = async () => {
+    const t = timWa; if (!t) return;
+    const s = $('#d-wa-salah'), b = $('#d-wa-simpan');
+    let w = $('#d-wa-baru').value.replace(/\D/g, ''); if (w.startsWith('08')) w = '62' + w.slice(1);
+    if (!/^628\d{7,12}$/.test(w)) { s.textContent = GALAT_WA.WA_TIDAK_VALID; s.hidden = false; return; }
+    if (w === t.wa_kapten) { s.textContent = 'Nomor ini sama dengan nomor kapten yang sekarang.'; s.hidden = false; return; }
+    s.hidden = true; b.disabled = true; b.textContent = 'Menyimpan...';
+    try {
+      await DB.gantiWaKapten(t, w);
+      $('#d-wa').close();
+      U.pesan(`Nomor kapten ${t.kode} diganti ke ${waTampil(w)}. MZone ikut berubah paling lama 10 menit.`, 'ok');
+      muatTim();
+    } catch (err) {
+      const k = Object.keys(GALAT_WA).find((x) => String(err && err.message).includes(x));
+      s.textContent = k ? GALAT_WA[k] : 'Gagal menyimpan: ' + err.message; s.hidden = false;
+    } finally { b.disabled = false; b.textContent = 'Simpan Nomor Baru'; }
+  };
+
   const saringTim = () => ({ cari: $('#t-cari').value, prov: $('#t-prov').value, status: $('#t-status').value, ai: DB.aiAda ? $('#t-ai').value : '' });
 
   async function muatTim() {
@@ -234,7 +275,7 @@
       $('#t-baris').innerHTML = baris.length ? baris.map((t) => `<tr>
         <td>${esc(t.kode)}<small>${esc(U.tanggal(t.created_at))}</small></td>
         <td><b>${esc(t.nama_tim)}</b><small>${esc(t.nama_kapten)}</small>${t.komunitas_id ? `<small class="via-komunitas">via ${esc(namaKomunitas(t.komunitas_id))}</small>` : ''}</td>
-        <td><a href="https://wa.me/${esc(t.wa_kapten)}" target="_blank" rel="noopener">+${esc(t.wa_kapten)}</a></td>
+        <td><a href="https://wa.me/${esc(t.wa_kapten)}" target="_blank" rel="noopener">+${esc(t.wa_kapten)}</a><button class="btn btn-garis-gelap btn-kecil btn-ganti-wa" data-gantiwa="${esc(t.id)}" title="Kapten salah mengisi nomor: ganti nomor WA kapten">Ganti</button></td>
         <td>${esc(t.desa)}<small>Kec. ${esc(t.kecamatan)}, ${esc(t.kabupaten)}<br>${esc(t.provinsi)}</small></td>
         <td><button class="btn btn-garis-gelap btn-kecil" data-pemain="${esc(t.id)}">Lihat ${t.pemain.length} pemain</button></td>
         <td><span class="lencana ${esc(t.status)}"${t.status_oleh === 'ai' ? ' title="Diubah otomatis oleh agen AI"' : ''}>${t.status === 'terverifikasi' ? 'Terverifikasi' : 'Menunggu'}${t.status_oleh === 'ai' ? ' · AI' : ''}</span></td>
@@ -276,6 +317,8 @@
           ${p.izin_path ? `<button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.izin_path)}">Surat Izin</button>` : ''}</div>${aiPemain(t, p)}</div>`).join('')
         || '<p>Data pemain tidak ada.</p>';
       $('#d-pemain').showModal();
+    } else if (b.dataset.gantiwa) {
+      bukaGantiWa(cari(b.dataset.gantiwa));
     } else if (b.dataset.wa) {
       waKapten(cari(b.dataset.wa));
     } else if (b.dataset.ver) {

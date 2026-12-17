@@ -342,6 +342,8 @@ small.jejak-kapten { margin-top: 4px; white-space: nowrap; }
 .tab button { background: none; border: 0; font: 700 14.5px var(--isi); color: var(--teks-2); padding: 10px 0; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .tab button[aria-selected=true] { color: var(--ungu); border-color: var(--ungu); }
 .aksi-sel { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-ganti-wa { display: block; margin-top: 4px; }
+#d-wa .peringatan { margin: 10px 0; line-height: 1.5; }
 .baris-pemain { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-bottom: 1px solid var(--kabut); font-size: 14px; }
 .baris-pemain b { display: block; }
 .baris-pemain small { color: var(--teks-2); }
