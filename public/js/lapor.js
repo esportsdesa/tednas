@@ -52,21 +52,6 @@
     return `<p class="lp-kiriman tolak"><b>Ditolak:</b> ${esc(s.message || 'Screenshot tidak bisa dipakai.')}</p>`;
   }
 
-  function roomHtml(m) {
-    const ada = m.room && (m.room.id || m.room.password || m.room.link);
-    const isi = ada
-      ? `<div class="lp-room"><div><small>Room ID</small><b>${esc(m.room.id || '-')}</b></div><div><small>Password</small><b>${esc(m.room.password || '-')}</b></div>${m.room.link ? `<p><a href="${esc(m.room.link)}" target="_blank" rel="noopener">Buka undangan room</a></p>` : ''}<p>${m.roomHost === 'ME' ? 'Dipasang timmu.' : 'Dipasang tim lawan.'}</p></div>`
-      : '';
-    if (m.state !== 'OPEN' && m.state !== 'SCHEDULED') return isi;
-    const aturan = m.roomMaker && !ada
-      ? '<p class="bantu">Timmu yang membuat room (tim di atas di bagan). Buat custom room di Mobile Legends, lalu pasang Room ID-nya di sini supaya lawan bisa masuk.</p>'
-      : ada ? '' : `<p class="bantu">Tim lawan yang membuat room. Kalau sampai ${jamSaja(m.roomFallbackAt)} WIB belum ada, timmu boleh membuat dan memasangnya.</p>`;
-    const form = m.canSetRoom
-      ? `<form class="lp-room-form" data-laga="${m.id}" novalidate><div><label class="isian">Room ID<input type="text" inputmode="numeric" data-room-id maxlength="40" value="${esc(ada && m.roomHost === 'ME' ? m.room.id || '' : '')}"></label><label class="isian">Password<input type="text" data-room-pw maxlength="40" value="${esc(ada && m.roomHost === 'ME' ? m.room.password || '' : '')}"></label></div><button type="button" class="btn btn-garis-gelap" data-room>${m.roomHost === 'ME' ? 'Ubah Room' : 'Pasang Room'}</button></form>`
-      : '';
-    return isi + aturan + form;
-  }
-
   function klaimHtml(m) {
     if (m.state === 'CLAIMED' && m.claim) {
       return `<p class="lp-kiriman antre">${m.claim.kind === 'NO_SHOW' ? 'Laporan lawan tidak datang' : 'Klaim menang'} timmu menunggu jawaban lawan sampai <b>${jamSaja(m.claim.deadlineAt)} WIB</b>. Kalau lawan tidak menjawab, timmu menang.</p>`;
@@ -94,16 +79,17 @@
           <button type="button" class="btn btn-emas" data-kirim disabled>Kirim ke AI Wasit</button>
           ${m.canClaimWin ? '<button type="button" class="btn btn-garis-gelap" data-klaim="WIN">Tetap Klaim Menang</button><small class="bantu">AI menolak screenshot timmu. Klaim menang: lawan punya 30 menit untuk mengakui atau membantah dengan screenshot yang lolos AI. Kalau lawan diam, timmu menang.</small>' : ''}
         </div>` : '';
-    const wo = m.state === 'OPEN' && m.roomHost === 'ME' && !sedang
+    // Tanpa room (H217): kedua tim bisa melaporkan lawan tidak datang lewat 15 menit dari jadwal.
+    const wo = m.state === 'OPEN' && !sedang
       ? (m.canClaimNoShow
         ? `<div class="lp-kirim" data-laga="${m.id}"><button type="button" class="btn btn-garis-gelap" data-klaim="NO_SHOW">Lawan Tidak Datang</button><small class="bantu">Lawan punya 15 menit untuk membantah. Kalau tidak, timmu menang WO.</small></div>`
-        : `<p class="bantu">Lawan tidak masuk room sampai ${jamSaja(m.noShowAt)} WIB? Tombol <b>Lawan Tidak Datang</b> muncul di sini.</p>`)
+        : m.noShowAt ? `<p class="bantu">Lawan tidak datang sampai ${jamSaja(m.noShowAt)} WIB? Tombol <b>Lawan Tidak Datang</b> muncul di sini.</p>` : '')
       : '';
     return `<article class="kartu lp-laga ${m.state === 'OPEN' || m.state === 'CLAIM_AGAINST' ? 'aktif' : ''}" data-laga="${m.id}">
       <p class="lp-babak">${esc(m.round)} · laga ${esc(m.key)}${m.bestOf > 1 ? ` · Bo${m.bestOf}` : ''}<span class="lencana ${KELAS[m.state] || ''}">${NAMA_STATUS[m.state] || ''}</span></p>
       <p class="lp-lawan">Lawan: ${lawan}${skor}</p>
       ${m.scheduledAt && m.state !== 'WON' && m.state !== 'LOST' ? `<p class="lp-jam">${jam(m.scheduledAt)}</p>` : ''}
-      ${roomHtml(m)}${klaimHtml(m)}${kirimanHtml(m.submission)}${kirim}${wo}
+      ${klaimHtml(m)}${kirimanHtml(m.submission)}${kirim}${wo}
       <p class="salah" data-salah role="alert" hidden></p>
     </article>`;
   }
@@ -129,7 +115,7 @@
   async function segarkan() {
     if (!token || sibuk || document.hidden) return jadwalkan();
     // Jangan menimpa formulir yang sedang diisi.
-    if (document.activeElement && document.activeElement.closest('.lp-room-form, .lp-kirim')) return jadwalkan();
+    if (document.activeElement && document.activeElement.closest('.lp-kirim')) return jadwalkan();
     if (U.$$('[data-pilih]').some((i) => i.files && i.files.length)) return jadwalkan();
     try { tim = await api('/tednas/lapor'); gambar(); } catch (e) { if (token) $('#segar').textContent = e.message; }
     jadwalkan();
@@ -173,7 +159,7 @@
   });
 
   $('#laga').addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-kirim], [data-klaim], [data-akui], [data-room]');
+    const t = ev.target.closest('[data-kirim], [data-klaim], [data-akui]');
     if (!t) return;
     const blok = t.closest('[data-laga]'), laga = blok.dataset.laga;
     const json = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ matchId: laga, ...body }) });
@@ -188,13 +174,9 @@
         const wo = t.dataset.klaim === 'NO_SHOW';
         if (!confirm(wo ? 'Laporkan lawan tidak datang? Lawan punya 15 menit untuk membantah.' : 'Kirim klaim menang? Lawan punya 30 menit untuk mengakui atau membantah dengan screenshot yang lolos AI.')) return;
         tim = await json('/tednas/lapor/klaim', { kind: t.dataset.klaim });
-      } else if (t.matches('[data-akui]')) {
+      } else {
         if (!confirm('Akui timmu kalah di laga ini? Hasilnya langsung berlaku.')) return;
         tim = await json('/tednas/lapor/akui', {});
-      } else {
-        const roomId = blok.querySelector('[data-room-id]').value.trim();
-        if (roomId.length < 3) throw new Error('Isi Room ID dari Mobile Legends.');
-        tim = await json('/tednas/lapor/room', { roomId, password: blok.querySelector('[data-room-pw]').value.trim() });
       }
       gambar();
     } catch (e) {
