@@ -15,8 +15,9 @@
   const BUKA = Date.parse('2026-12-17T11:00:00Z');
   const pratinjau = new URLSearchParams(location.search).has('pratinjau');
   const KUNCI = 'tednas_lapor_token';
-  // 17 Des 2026: kapten yang salah mengisi nomor saat daftar minta panitia mengganti (admin: tombol Ganti di kolom WA).
-  const SALAH_NOMOR = 'Nomor kapten salah waktu daftar? Minta panitia menggantinya di grup WhatsApp peserta: tulis kode tim dan nomor kapten yang benar, kirim dari nomor salah satu pemain timmu.';
+  // 17 Des 2026 (migrasi 26): kapten yang salah mengisi nomor saat daftar menggantinya sendiri di esportsdesa.id/ubah,
+  // masuk pakai nomor salah satu pemain timnya. Tim tanpa nomor pemain lain: panitia (admin: tombol Ganti di kolom WA).
+  const SALAH_NOMOR = 'Nomor kapten salah waktu daftar? Ganti sendiri di <a href="ubah">esportsdesa.id/ubah</a>: masuk pakai kode tim dan nomor WhatsApp salah satu pemain timmu.';
   let data = null, bagian = 'A', babak = null, saya = null;
 
   const jam = (iso) => {
@@ -116,7 +117,7 @@
         const r = await panggil('/tednas/lapor/masuk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: $('#k-kode').value, phone: $('#k-wa').value }) });
         localStorage.setItem(KUNCI, r.token); saya = { code: r.team.code, name: r.team.name };
         tampilKontak(t);
-      } catch (e) { const s = $('#k-salah'); s.textContent = e.message + (/bukan nomor kapten/i.test(e.message) ? ' ' + SALAH_NOMOR : ''); s.hidden = false; b.disabled = false; b.textContent = 'Masuk'; }
+      } catch (e) { const s = $('#k-salah'); s.innerHTML = esc(e.message) + (/bukan nomor kapten/i.test(e.message) ? ' ' + SALAH_NOMOR : ''); s.hidden = false; b.disabled = false; b.textContent = 'Masuk'; }
     });
     $('#k-kode').focus();
   }

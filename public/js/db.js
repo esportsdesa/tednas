@@ -139,6 +139,10 @@
       /* Admin ganti nomor WA kapten sesudah masa perbaikan (17 Des 2026): token tautan admin (tanpa catatan "kapten dikabari")
          + tednas_ubah_tim; database tetap mengizinkan admin lewat ubah_sampai (migrasi 24). Nomor tidak masuk sidik AI,
          jadi status tim tidak berubah. MZone ikut lewat sinkron berkala (10 menit). */
+      /* Peserta ubah nomor kapten & nickname sesudah masa perbaikan (migrasi 26, halaman ubah.html). */
+      async ubah2Masuk(kode, wa) { return cek(await sb.rpc('tednas_ubah2_masuk', { p_kode: kode, p_wa: wa })); },
+      async ubah2Lihat(kode, token) { return cek(await sb.rpc('tednas_ubah2_lihat', { p_kode: kode, p_token: token })); },
+      async ubah2Simpan(kode, token, wa, nick) { return cek(await sb.rpc('tednas_ubah2_simpan', { p_kode: kode, p_token: token, p_wa: wa, p_nick: nick })); },
       async gantiWaKapten(t, wa) {
         const { token } = cek(await sb.rpc('tednas_ubah_tautan', { p_tim: t.id }));
         return cek(await sb.rpc('tednas_ubah_tim', { p_kode: t.kode, p_token: token, p_pemain: [], p_tim: { wa } }));
@@ -293,6 +297,24 @@
       // Mode lokal: token = kode tim (tanpa rahasia), cukup untuk mencoba alurnya di browser.
       async kabariKapten(id) { const t = tim().find((x) => x.id === id); tulis('tim', tim().map((x) => (x.id === id ? { ...x, kapten_dikabari: new Date().toISOString() } : x))); return { token: t.kode.toLowerCase() }; },
       async gantiWaKapten(t, wa) { return this.ubahSimpan(t.kode, t.kode.toLowerCase(), [], { wa }); },
+      async ubah2Masuk(kode, wa) {
+        let k = String(kode || '').trim().toUpperCase(); const d = k.replace(/\D/g, ''); if (!/^TED-\d{5}$/.test(k) && /^\d{1,5}$/.test(d)) k = 'TED-' + d.padStart(5, '0');
+        let w = String(wa || '').replace(/\D/g, ''); if (w.startsWith('08')) w = '62' + w.slice(1);
+        if (!/^628\d{7,12}$/.test(w)) return { galat: 'WA_TIDAK_VALID' };
+        const t = tim().find((x) => x.kode === k && (x.wa_kapten === w || x.pemain.some((p) => p.wa === w)));
+        return t ? { kode: k, token: k.toLowerCase() } : { galat: 'NOMOR_TIDAK_COCOK' };
+      },
+      async ubah2Lihat(kode, token) {
+        const t = tim().find((x) => x.kode === kode && token === kode.toLowerCase()); if (!t) throw new Error('TAUTAN_TIDAK_SAH');
+        return { kode: t.kode, nama_tim: t.nama_tim, status: t.status, desa: t.desa, kabupaten: t.kabupaten, wa_kapten: t.wa_kapten,
+          pemain: t.pemain.map((p) => ({ urutan: p.urutan, nama: p.nama, ml_nick: p.ml_nick || null, nick_ai: null })) };
+      },
+      async ubah2Simpan(kode, token, wa, nick) {
+        const t = tim().find((x) => x.kode === kode && token === kode.toLowerCase()); if (!t) throw new Error('TAUTAN_TIDAK_SAH');
+        if (wa) { if (tim().some((x) => x.wa_kapten === wa && x.id !== t.id)) throw new Error('WA_SUDAH_ADA'); t.wa_kapten = wa; }
+        (nick || []).forEach((n) => { const p = t.pemain.find((x) => x.urutan === n.urutan); if (!p) throw new Error('PEMAIN_TIDAK_ADA'); p.ml_nick = n.nick || null; });
+        tulis('tim', tim().map((x) => (x.id === t.id ? t : x))); return { ok: true, diubah: (wa ? 1 : 0) + (nick || []).length };
+      },
       async perbaikiLihat(kode, token) {
         const t = tim().find((x) => x.kode === kode && token === kode.toLowerCase()); if (!t) throw new Error('TAUTAN_TIDAK_SAH');
         return { ...pub(t), nama_kapten: t.nama_kapten, ai: null, pemain: t.pemain.map((p) => ({ urutan: p.urutan, nama: p.nama, dokumen_jenis: p.dokumen_jenis, ada_izin: !!p.izin_path })) };

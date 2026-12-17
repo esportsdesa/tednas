@@ -1128,6 +1128,130 @@ delete from public.tednas_tim where kode = (select max(kode) from _kg);
 do $u$ begin
   assert json_array_length(public.tednas_grup_publik()->'belum') = 0, 'tim dihapus = ikut hilang dari daftar';
 end $u$;
+-- @@MIGRASI26@@
+
+-- 28. Ubah nomor kapten + nickname sesudah masa perbaikan (migrasi 26): masuk pakai nomor kapten/pemain, hanya dua hal itu, MZone ikut
+reset role;
+set uji.uid = '';
+update public.tednas_pengaturan set ubah_sampai = now() - interval '1 minute' where id = 1;
+create temp table _n (kode text, kap text, wa2 text, tok text, status text, nama text);
+grant all on _n to anon, authenticated;
+insert into _n select t.kode, t.wa_kapten, p.wa, public.tednas_perbaiki_token(t.id), t.status, t.nama_tim
+  from public.tednas_tim t join public.tednas_pemain p on p.tim_id = t.id and p.urutan = 2 and p.wa is not null
+  where t.kode <> (select kode from _pb) order by t.kode limit 1;
+create temp table _m (kode text, tok text, kap text);
+grant all on _m to anon, authenticated;
+insert into _m select kode, tok, null from _pb;
+update _m set tok = public.tednas_perbaiki_token((select id from public.tednas_tim where kode = _m.kode)),
+  kap = (select wa_kapten from public.tednas_tim where kode = _m.kode);
+do $u$ begin
+  assert (select count(*) from _n) = 1, 'ada tim dengan nomor pemain 2';
+  assert (select kap from _m) is not null and (select kap from _m) <> '6281234567899', 'nomor kapten tim AI';
+  assert (select kap from _n) <> (select wa2 from _n), 'nomor kapten beda dari nomor pemain';
+end $u$;
+set role anon;
+do $u$ declare r json; k text := (select kode from _n); begin
+  r := public.tednas_ubah2_masuk(k, '0' || substr((select kap from _n), 3));
+  assert r->>'token' = (select tok from _n) and r->>'kode' = k, 'masuk pakai nomor kapten (format 08…) → token tautan tim itu';
+  r := public.tednas_ubah2_masuk(lower(k), (select wa2 from _n));
+  assert r->>'token' = (select tok from _n), 'masuk pakai nomor pemain lain di tim (kapten salah nomor)';
+  r := public.tednas_ubah2_masuk(ltrim(substr(k, 5), '0'), '+' || (select kap from _n));
+  assert r->>'kode' = k, 'kode tanpa TED- dan tanpa nol di depan tetap dikenali';
+  r := public.tednas_ubah2_masuk(k, '081299990000');
+  assert r->>'galat' = 'NOMOR_TIDAK_COCOK' and r->>'token' is null, 'nomor bukan milik tim → ditolak tanpa token';
+  r := public.tednas_ubah2_masuk((select kode from _m), (select wa2 from _n));
+  assert r->>'galat' = 'NOMOR_TIDAK_COCOK', 'nomor pemain tim lain tidak membuka tim ini';
+  assert public.tednas_ubah2_masuk('abc', (select kap from _n))->>'galat' = 'KODE_TIDAK_VALID', 'kode ngawur';
+  assert public.tednas_ubah2_masuk(k, '12345')->>'galat' = 'WA_TIDAK_VALID', 'nomor ngawur';
+end $u$;
+${harusGagal(`select count(*) from public.tednas_ubah2_gagal`, "permission denied", "anon")}
+${harusGagal(`select count(*) from public.tednas_ubah2_jejak`, "permission denied", "anon")}
+reset role;
+do $u$ begin
+  assert (select count(*) from public.tednas_ubah2_gagal) = 2, 'dua salah tercatat (galat dikembalikan, bukan exception)';
+end $u$;
+-- 10 salah dalam 1 jam → TERLALU_SERING, nomor benar pun ditunda
+insert into public.tednas_ubah2_gagal (kode) select (select kode from _m) from generate_series(1, 8); -- + 1 salah di atas = 9
+set role anon;
+do $u$ begin
+  assert public.tednas_ubah2_masuk((select kode from _m), '081299990002')->>'galat' = 'NOMOR_TIDAK_COCOK', 'salah ke-10 masih dicatat';
+  assert public.tednas_ubah2_masuk((select kode from _m), (select kap from _m))->>'galat' = 'TERLALU_SERING', 'lewat 10 salah → ditunda';
+  assert public.tednas_ubah2_masuk((select kode from _n), (select kap from _n))->>'token' is not null, 'tim lain tidak ikut ditunda';
+end $u$;
+reset role;
+update public.tednas_ubah2_gagal set pada = now() - interval '2 hours';
+set role anon;
+do $u$ declare v json; begin
+  assert public.tednas_ubah2_masuk((select kode from _m), (select kap from _m))->>'token' = (select tok from _m), 'sejam kemudian bisa masuk lagi';
+  v := public.tednas_ubah2_lihat((select kode from _m), (select tok from _m));
+  assert v->>'wa_kapten' = (select kap from _m) and json_array_length(v->'pemain') = 5, 'lihat: nomor kapten + 5 pemain';
+  assert v->'pemain'->0->>'nick_ai' = 'Aemeath' and v->'pemain'->0->>'ml_nick' is null, 'lihat: nick bacaan AI, belum ada isian';
+  assert v::text !~ 'NIK|3507\*|dokumen', 'lihat: tanpa NIK/berkas';
+end $u$;
+${harusGagal(`select public.tednas_ubah2_lihat((select kode from _m), repeat('a', 40))`, "TAUTAN_TIDAK_SAH")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), repeat('a', 40), '081234567899')`, "TAUTAN_TIDAK_SAH")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), (select tok from _m))`, "ISIAN_TIDAK_SAH")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), '12345')`, "WA_TIDAK_VALID")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), (select kap from _n))`, "WA_SUDAH_ADA")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), null, '[{"urutan":1,"nick":"${"x".repeat(31)}"}]'::jsonb)`, "NICK_TIDAK_VALID")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), null, '[{"urutan":7,"nick":"Ada"}]'::jsonb)`, "PEMAIN_TIDAK_ADA")}
+${harusGagal(`select public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), null, '{"urutan":1}'::jsonb)`, "ISIAN_TIDAK_SAH")}
+${harusGagal(`select public.tednas_ubah_tim((select kode from _m), (select tok from _m), '[]'::jsonb, '{"nama_tim":"Diam-diam"}'::jsonb)`, "REVISI_DITUTUP", "anon")}
+reset role;
+create temp table _sb as select status, status_oleh, nama_tim, nama_kapten, desa_kode, twibbon_path,
+  (select json_agg(json_build_array(p.nama, p.dokumen_path, p.profil_ml_path, p.wa) order by p.urutan) from public.tednas_pemain p where p.tim_id = t.id)::text as pemain
+  from public.tednas_tim t where kode = (select kode from _m);
+set role anon;
+do $u$ declare r json; begin
+  r := public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), '0812 3456 7899',
+    '[{"urutan":1,"nick":"  ᴀᴇᴍᴇᴀᴛʜ★ "},{"urutan":3,"nick":"Rizky_99"},{"urutan":2,"nick":""}]'::jsonb);
+  assert (r->>'diubah')::int = 3, 'nomor + 2 nick berubah (nick kosong = tetap bacaan AI), dapat ' || r::text;
+  r := public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), '6281234567899', '[{"urutan":3,"nick":"Rizky_99"}]'::jsonb);
+  assert (r->>'diubah')::int = 0, 'isian sama = tidak ada yang berubah';
+end $u$;
+reset role;
+do $u$ declare t json; begin
+  assert (select wa_kapten from public.tednas_tim where kode = (select kode from _m)) = '6281234567899', 'nomor kapten baru tersimpan';
+  assert (select ml_nick from public.tednas_pemain p join public.tednas_tim t on t.id = p.tim_id where t.kode = (select kode from _m) and p.urutan = 1) = 'ᴀᴇᴍᴇᴀᴛʜ★', 'nick dirapikan spasinya';
+  assert exists (select 1 from public.tednas_tim x, _sb
+      where x.kode = (select kode from _m)
+        and (x.status, x.status_oleh, x.nama_tim, x.nama_kapten, x.desa_kode, x.twibbon_path)
+            is not distinct from (_sb.status, _sb.status_oleh, _sb.nama_tim, _sb.nama_kapten, _sb.desa_kode, _sb.twibbon_path)
+        and (select json_agg(json_build_array(p.nama, p.dokumen_path, p.profil_ml_path, p.wa) order by p.urutan) from public.tednas_pemain p where p.tim_id = x.id)::text = _sb.pemain),
+    'status & data lain tidak berubah';
+  assert (select count(*) from public.tednas_ubah2_jejak j join public.tednas_tim x on x.id = j.tim_id where x.kode = (select kode from _m)) = 3
+     and exists (select 1 from public.tednas_ubah2_jejak where apa = 'wa_kapten' and lama = (select kap from _m) and baru = '6281234567899'), 'jejak: nomor lama → baru + 2 nick';
+  select x into t from json_array_elements(public.tednas_mzone_tim((select mz from _j), '', 500)->'tim') x where x->>'kode' = (select kode from _m);
+  assert t->>'wa_kapten' = '6281234567899', 'MZone: nomor kapten baru';
+  assert t->'pemain'->0->>'ml_nick' = 'ᴀᴇᴍᴇᴀᴛʜ★' and t->'pemain'->2->>'ml_nick' = 'Rizky_99', 'MZone: nick isian peserta lebih dulu';
+  assert json_typeof(t->'pemain'->1->'ml_nick') = 'null', 'MZone: tanpa isian & tanpa bacaan AI = null';
+  assert t->'pemain'->0->'ml'->>'id' = '1644930996', 'MZone: ID ML tetap dari bacaan AI';
+end $u$;
+set role anon;
+do $u$ begin
+  perform public.tednas_ubah2_simpan((select kode from _m), (select tok from _m), null, '[{"urutan":1,"nick":""}]'::jsonb);
+  assert public.tednas_ubah2_masuk((select kode from _m), (select kap from _m))->>'galat' = 'NOMOR_TIDAK_COCOK', 'nomor lama tidak bisa masuk lagi';
+  assert public.tednas_ubah2_masuk((select kode from _m), '081234567899')->>'token' = (select tok from _m), 'nomor baru bisa masuk';
+end $u$;
+reset role;
+do $u$ declare t json; begin
+  select x into t from json_array_elements(public.tednas_mzone_tim((select mz from _j), '', 500)->'tim') x where x->>'kode' = (select kode from _m);
+  assert t->'pemain'->0->>'ml_nick' = 'Aemeath', 'nick dikosongkan → kembali ke bacaan AI';
+end $u$;
+set uji.uid = '00000000-0000-0000-0000-00000000a001';
+set role authenticated;
+do $u$ begin
+  assert (select count(*) from public.tednas_ubah2_jejak) >= 4, 'admin membaca jejak';
+end $u$;
+reset role;
+set uji.uid = '00000000-0000-0000-0000-0000000000b9';
+set role authenticated;
+do $u$ begin
+  assert (select count(*) from public.tednas_ubah2_jejak) = 0, 'bukan admin: jejak tidak terlihat';
+end $u$;
+reset role;
+set uji.uid = '';
+update public.tednas_pengaturan set ubah_sampai = null where id = 1;
 \\echo SEMUA_LULUS
 `;
 
@@ -1151,6 +1275,7 @@ const migrasi22 = baca("supabase/migration-22-ganti-pemain.sql");
 const migrasi23 = baca("supabase/migration-23-tutup-revisi.sql");
 const migrasi24 = baca("supabase/migration-24-batas-revisi.sql");
 const migrasi25 = baca("supabase/migration-25-status-grup.sql");
+const migrasi26 = baca("supabase/migration-26-ubah-nomor-nick.sql");
 writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY verbose", "set client_min_messages = warning;", baca("uji/sql-tiruan-supabase.sql"), skema,
   "-- migrasi 8, 9, 10, 12, 13, 14 & 15 dua kali: harus aman dijalankan ulang", migrasi, migrasi, migrasi9, migrasi9, migrasi10, migrasi10, migrasi12, migrasi12, migrasi13, migrasi13, migrasi14, migrasi14, migrasi15, migrasi15, SQL_BANTU, uji, uji2.replace("-- @@MIGRASI13@@", () => `reset role;\n${migrasi13}`)
     .replace("-- @@MIGRASI16@@", () => `reset role;\n-- migrasi 16 dua kali (aman diulang), di atas data yang sudah ada\n${migrasi16}\n${migrasi16}`)
@@ -1162,7 +1287,8 @@ writeFileSync(f, ["\\set ON_ERROR_STOP 1", "\\set QUIET 1", "\\set VERBOSITY ver
     .replace("-- @@MIGRASI22@@", () => `reset role;\n-- migrasi 22 dua kali (aman diulang)\n${migrasi22}\n${migrasi22}`)
     .replace("-- @@MIGRASI23@@", () => `reset role;\n-- migrasi 23 dua kali (aman diulang)\n${migrasi23}\n${migrasi23}`)
     .replace("-- @@MIGRASI24@@", () => `reset role;\n-- migrasi 24 dua kali (aman diulang)\n${migrasi24}\n${migrasi24}`)
-    .replace("-- @@MIGRASI25@@", () => `reset role;\n-- migrasi 25 dua kali (aman diulang)\n${migrasi25}\n${migrasi25}`)].join("\n")
+    .replace("-- @@MIGRASI25@@", () => `reset role;\n-- migrasi 25 dua kali (aman diulang)\n${migrasi25}\n${migrasi25}`)
+    .replace("-- @@MIGRASI26@@", () => `reset role;\n-- migrasi 26 dua kali (aman diulang)\n${migrasi26}\n${migrasi26}`)].join("\n")
   .replace(/^-- (\d+)\. (.*)$/gm, (_, n, t) => `\\echo LANGKAH ${n}: ${t}`));
 const NAMA = "tednas-uji-pg";
 const ssh = (cmd, input) => execFileSync("ssh", ["-o", "ConnectTimeout=15", "jot", cmd], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
@@ -1173,7 +1299,7 @@ try {
   catch (e) { console.error(`GAGAL:\n${e.stdout ?? ""}\n${e.stderr ?? e.message}`); process.exitCode = 1; }
   if (keluar !== undefined) {
     if (!keluar.includes("SEMUA_LULUS")) { console.error(keluar); process.exitCode = 1; }
-    else console.log("uji SQL lulus (skema + migrasi 8–25 di Postgres 17, 27 kelompok)");
+    else console.log("uji SQL lulus (skema + migrasi 8–26 di Postgres 17, 28 kelompok)");
   }
 } finally {
   try { ssh(`docker rm -f ${NAMA} >/dev/null 2>&1; true`); } catch { /* */ }

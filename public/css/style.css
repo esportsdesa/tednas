@@ -533,3 +533,9 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .bg-sisi.menang .bg-nama { font-weight: 800; color: var(--hijau); }
 #d-kontak .isian { display: block; margin-bottom: 10px; }
 .tautan { all: unset; color: var(--ungu); text-decoration: underline; cursor: pointer; }
+
+/* Ubah nomor kapten & nickname (ubah.html, migrasi 26) */
+#tim-desa { display: block; font-size: 13px; font-weight: 600; color: var(--teks-2); }
+.ub-nick small { overflow-wrap: anywhere; }
+.ub-kunci { text-align: center; margin-top: 12px; font-size: 13px; }
+#ubah > .btn { width: 100%; }

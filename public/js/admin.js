@@ -309,7 +309,7 @@
       $('#d-pemain-ai').innerHTML = aiTim(t);
       $('#d-pemain-ulang').hidden = !(DB.aiAda && t.ai);
       $('#d-pemain-isi').innerHTML = t.pemain.map((p) => `<div class="baris-pemain">
-        <div><b>${esc(p.nama)}</b><small>${esc(SARAN.labelPemain(p.urutan))}</small></div>
+        <div><b>${esc(p.nama)}</b><small>${esc(SARAN.labelPemain(p.urutan))}${p.ml_nick ? ` · nick diubah tim: ${esc(p.ml_nick)}` : ''}</small></div>
         <div class="aksi-sel"><button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.dokumen_path)}">${esc(p.dokumen_jenis)}</button>
           <button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.profil_ml_path)}">Profil ML</button>
           ${p.follow_esports_path ? `<button class="btn btn-garis-gelap btn-kecil" data-buka="${esc(p.follow_esports_path)}">Follow esportsdesa</button>` : ''}

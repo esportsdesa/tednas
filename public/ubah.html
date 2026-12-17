@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ubah Nomor Kapten &amp; Nickname | TEDNas 2027</title>
+<meta name="description" content="Peserta TEDNas 2027: ubah nomor WhatsApp kapten dan nickname Mobile Legends pemain.">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="img/ikon-192.png">
+<link rel="apple-touch-icon" href="img/ikon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<div class="halaman-kepala"><div class="isi">
+  <h1>UBAH NOMOR &amp; NICK</h1>
+  <p>Masa perbaikan data sudah tutup. Yang masih bisa diubah tim sendiri hanya dua: nomor WhatsApp kapten dan nickname Mobile Legends tiap pemain.</p>
+</div></div>
+
+<main class="halaman">
+  <div class="form-sempit">
+    <form id="masuk" class="kartu" novalidate hidden>
+      <h2>Buka data timmu</h2>
+      <label class="isian">Kode tim
+        <input type="text" id="kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TED-00123" maxlength="16">
+        <small>Ada di bukti pendaftaran dan di <a href="bagan">Bagan</a>. Lupa? Cari nama timmu di <a href="status-tim">Status Tim</a>.</small>
+      </label>
+      <label class="isian">Nomor WhatsApp kapten atau pemain timmu
+        <input type="tel" id="wa" inputmode="tel" autocomplete="off" placeholder="0812...">
+        <small>Nomor kapten, atau nomor salah satu pemain yang diisi saat mendaftar. Nomor kapten salah ketik? Pakai nomor pemain lain.</small>
+      </label>
+      <p class="salah" id="masuk-salah" role="alert" hidden></p>
+      <button type="submit" class="btn btn-emas" id="masuk-tombol">Buka Data Timku</button>
+    </form>
+
+    <p class="tutup-box" id="muat">Memuat...</p>
+
+    <form id="ubah" novalidate hidden>
+      <div class="pb-tim lp-kepala">
+        <div><span class="pb-kode" id="tim-kode"></span><b id="tim-nama"></b><small id="tim-desa"></small></div>
+        <button type="button" class="tautan" id="keluar">Bukan timmu?</button>
+      </div>
+      <div class="pb-kabar" id="kabar" hidden></div>
+
+      <section class="kartu">
+        <h2>Nomor WhatsApp kapten</h2>
+        <label class="isian">Nomor kapten
+          <input type="tel" id="wa-kapten" inputmode="tel" autocomplete="off" placeholder="0812...">
+          <small>Dipakai kapten untuk masuk <a href="lapor">Lapor Hasil</a>, dan dihubungi kapten lawan lewat <a href="bagan">Bagan</a>.</small>
+        </label>
+      </section>
+
+      <section class="kartu">
+        <h2>Nickname Mobile Legends</h2>
+        <p class="bantu">Tulis persis seperti di profil Mobile Legends, termasuk huruf besar-kecil dan simbol. AI wasit mencocokkan nickname ini dengan screenshot hasil laga.</p>
+        <div id="nick"></div>
+      </section>
+
+      <p class="salah" id="ubah-salah" role="alert" hidden></p>
+      <button type="submit" class="btn btn-emas" id="ubah-tombol">Simpan Perubahan</button>
+      <p class="bantu ub-kunci">Nama tim, desa, pemain, dan berkas tidak bisa diubah lagi.</p>
+    </form>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/drive.js"></script>
+<script src="js/db.js"></script>
+<script src="js/common.js"></script>
+<script src="js/ubah.js"></script>
+</body>
+</html>
