@@ -100,7 +100,7 @@
     else if (!nCatatan) kabar = 'Dari pemeriksaan berkas tidak ada yang perlu diperbaiki. Kalau ada data yang ingin diubah, ubah di bawah.';
     else { kabar = `<b>Ada ${nCatatan} catatan.</b> Perbaiki yang ditandai di bawah, lalu tekan <b>Simpan Perubahan</b>.`; kelas = 'pb-perlu'; }
     if (lewat) {
-      kabar = `<b>Masa perbaikan data sudah berakhir</b> (${esc(teksBatas())}). Data tim tidak bisa diubah lagi. Status tim saat ini: <b>${terverifikasi ? 'Terverifikasi' : 'Menunggu'}</b>.`;
+      kabar = `<b>Masa perbaikan data sudah berakhir</b> (${esc(teksBatas())}). Data tim tidak bisa diubah lagi. Status tim saat ini: <b>${terverifikasi ? 'Terverifikasi' : 'Tidak terverifikasi'}</b>.`;
       kelas = terverifikasi ? 'pb-ok' : 'pb-info';
     } else if (ubahSampai) kabar += `<br><small>Perbaikan data bisa dilakukan sampai ${esc(teksBatas())}.</small>`;
     const k = $('#pb-kabar'); k.className = 'pb-kabar ' + kelas; k.innerHTML = kabar;

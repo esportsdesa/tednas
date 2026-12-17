@@ -2,7 +2,8 @@
   const { $, esc, angka } = U;
   const PER_HAL = 25;
   let dari = 0, tundaCari;
-  const STATUS = { menunggu: 'Dicek panitia', terverifikasi: 'Terverifikasi' };
+  // Status publik hanya dua: Terverifikasi atau Tidak terverifikasi (pendaftaran dan masa revisi sudah tutup).
+  const lencana = (st) => (st === 'terverifikasi' ? ['terverifikasi', 'Terverifikasi'] : ['bahaya', 'Tidak terverifikasi']);
 
   async function muatStatistik() {
     const [s, prov] = await Promise.all([DB.statistik(), U.provinsi()]);
@@ -27,7 +28,7 @@
         <td>${esc(t.kode)}</td><td><b>${esc(t.nama_tim)}</b></td>
         <td>${esc(t.desa)}<small>Kec. ${esc(t.kecamatan)}</small></td>
         <td>${esc(t.kabupaten)}</td><td>${esc(t.provinsi)}</td>
-        <td><span class="lencana ${esc(t.status)}">${esc(STATUS[t.status] || t.status)}</span></td>
+        <td><span class="lencana ${lencana(t.status)[0]}">${lencana(t.status)[1]}</span></td>
         <td>${esc(U.tanggal(t.created_at))}</td></tr>`).join('')
         : '<tr><td colspan="7">Belum ada timnya. Jadi yang pertama?</td></tr>';
       const akhir = Math.min(dari + PER_HAL, total);
