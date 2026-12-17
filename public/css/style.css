@@ -524,3 +524,10 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .bg-sisi.kalah { color: var(--teks-2); }
 .bg-sisi.kosong span { grid-column: 1 / -1; color: var(--teks-2); font-style: italic; font-size: 13.5px; }
 .lp-kode { font: 600 13px ui-monospace, Menlo, Consolas, monospace; color: var(--teks-2); }
+/* Bagan: nama tim = tombol chat WhatsApp kapten */
+.bg-nama { all: unset; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline dotted rgba(60, 40, 140, .45); text-underline-offset: 3px; }
+.bg-nama:hover, .bg-nama:focus-visible { color: var(--ungu); text-decoration-color: currentColor; }
+.bg-nama:focus-visible { outline: 2px solid var(--ungu); outline-offset: 2px; }
+.bg-sisi.menang .bg-nama { font-weight: 800; color: var(--hijau); }
+#d-kontak .isian { display: block; margin-bottom: 10px; }
+.tautan { all: unset; color: var(--ungu); text-decoration: underline; cursor: pointer; }

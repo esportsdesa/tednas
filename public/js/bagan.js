@@ -1,5 +1,7 @@
 /* Bagan TEDNas dari MZone (API /tednas/lapor/bagan): per bagian A–D dan babak, dengan kode tim supaya kapten
-   mudah mencocokkan lawan saat melapor. Pencarian kode/nama menampilkan semua laga tim itu. Diperbarui tiap menit. */
+   mudah mencocokkan lawan saat melapor. Pencarian kode/nama menampilkan semua laga tim itu. Diperbarui tiap menit.
+   Klik nama tim = chat WhatsApp kaptennya: khusus kapten yang sudah masuk (kode tim + WA kapten, sesi sama dengan
+   Lapor Hasil); nomor diambil satu per satu dari /tednas/lapor/kontak, tidak pernah ikut di data bagan publik. */
 (function () {
   const { $, esc } = U;
   const C = window.APP_CONFIG || {};
@@ -12,7 +14,8 @@
   // ?pratinjau=1 untuk panitia memeriksa tampilan sebelum jam itu.
   const BUKA = Date.parse('2026-12-17T11:00:00Z');
   const pratinjau = new URLSearchParams(location.search).has('pratinjau');
-  let data = null, bagian = 'A', babak = null;
+  const KUNCI = 'tednas_lapor_token';
+  let data = null, bagian = 'A', babak = null, saya = null;
 
   const jam = (iso) => {
     const d = new Date(iso), z = { timeZone: 'Asia/Jakarta' };
@@ -31,7 +34,7 @@
     const t = m[s], menang = m.winner === s.toUpperCase();
     const skor = m[`score${s.toUpperCase()}`];
     if (!t) return `<div class="bg-sisi kosong"><span>${esc(m[`hint${s.toUpperCase()}`] || 'Menunggu')}</span></div>`;
-    return `<div class="bg-sisi ${m.done ? (menang ? 'menang' : 'kalah') : ''}"><small>${esc(t.code)}</small><b>${esc(t.name)}</b><em>${skor === null ? '' : skor}</em></div>`;
+    return `<div class="bg-sisi ${m.done ? (menang ? 'menang' : 'kalah') : ''}"><small>${esc(t.code)}</small><button type="button" class="bg-nama" data-kode="${esc(t.code)}" data-nama="${esc(t.name)}" title="Chat WhatsApp kapten ${esc(t.name)}">${esc(t.name)}</button><em>${skor === null ? '' : skor}</em></div>`;
   }
   function kartu(m) {
     return `<article class="bg-laga"><p><span>${esc(m.label)} · laga ${esc(m.key)}</span>${LIVE.has(m.key) ? '<span class="bg-live">LIVE</span>' : ''}<span>${m.done ? (m.walkover ? 'WO' : 'Selesai') : m.scheduledAt ? jam(m.scheduledAt) : ''}</span></p>${sisi(m, 'a')}${sisi(m, 'b')}</article>`;
@@ -83,6 +86,61 @@
     }
     setTimeout(muat, 60000);
   }
+
+  /* ---------- Chat WhatsApp kapten ---------- */
+  const dlg = $('#d-kontak');
+  async function panggil(path, opsi = {}) {
+    const token = localStorage.getItem(KUNCI), headers = { ...(opsi.headers || {}) };
+    if (token) headers['x-tim-token'] = token;
+    let r;
+    try { r = await fetch(API + path, { ...opsi, headers }); } catch (e) { throw new Error('Tidak tersambung ke server. Periksa internet lalu coba lagi.'); }
+    const isi = await r.json().catch(() => ({}));
+    if (r.status === 401) { localStorage.removeItem(KUNCI); saya = null; throw Object.assign(new Error(isi.message || 'Masuk lagi.'), { masuk: true }); }
+    if (r.status === 429) throw new Error('Terlalu sering. Tunggu beberapa menit lalu coba lagi.');
+    if (!r.ok) throw new Error(isi.message || 'Gagal. Coba lagi sebentar.');
+    return isi;
+  }
+  const tutup = '<div class="dialog-aksi"><button type="button" class="btn btn-garis-gelap btn-kecil" data-tutup>Tutup</button></div>';
+  function formMasuk(t, pesan) {
+    dlg.innerHTML = `<h3 id="k-judul">Chat kapten ${esc(t.nama)}</h3><p class="bantu">Khusus kapten peserta. Masuk dulu pakai kode timmu dan nomor WhatsApp kapten yang didaftarkan, sama seperti di Lapor Hasil. Cukup sekali di HP ini.</p>
+      <form id="k-masuk" novalidate><label class="isian">Kode timmu<input type="text" id="k-kode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TED-00123" maxlength="16"></label>
+      <label class="isian">Nomor WhatsApp kapten<input type="tel" id="k-wa" inputmode="tel" autocomplete="off" placeholder="0812..."></label>
+      <p class="salah" id="k-salah" role="alert" ${pesan ? '' : 'hidden'}>${esc(pesan || '')}</p>
+      <div class="dialog-aksi"><button type="button" class="btn btn-garis-gelap btn-kecil" data-tutup>Batal</button><button type="submit" class="btn btn-emas btn-kecil" id="k-tombol">Masuk</button></div></form>`;
+    $('#k-masuk').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const b = $('#k-tombol'); b.disabled = true; b.textContent = 'Memeriksa...';
+      try {
+        const r = await panggil('/tednas/lapor/masuk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: $('#k-kode').value, phone: $('#k-wa').value }) });
+        localStorage.setItem(KUNCI, r.token); saya = { code: r.team.code, name: r.team.name };
+        tampilKontak(t);
+      } catch (e) { const s = $('#k-salah'); s.textContent = e.message; s.hidden = false; b.disabled = false; b.textContent = 'Masuk'; }
+    });
+    $('#k-kode').focus();
+  }
+  async function tampilKontak(t) {
+    dlg.innerHTML = `<h3 id="k-judul">Chat kapten ${esc(t.nama)}</h3><p class="bantu">Memuat nomor kapten...</p>`;
+    if (!dlg.open) dlg.showModal();
+    if (!localStorage.getItem(KUNCI)) return formMasuk(t);
+    try {
+      if (!saya) { const tim = await panggil('/tednas/lapor'); saya = { code: tim.code, name: tim.name }; }
+      if (saya.code === t.kode) { dlg.innerHTML = `<h3 id="k-judul">${esc(t.nama)}</h3><p class="bantu">Ini timmu sendiri (${esc(t.kode)}).</p>${tutup}`; return; }
+      const k = await panggil(`/tednas/lapor/kontak/${encodeURIComponent(t.kode)}`);
+      if (!k.whatsapp) { dlg.innerHTML = `<h3 id="k-judul">Chat kapten ${esc(k.name)}</h3><p class="bantu">Nomor WhatsApp kapten tim ini tidak tercatat. Hubungi lewat grup WhatsApp peserta.</p>${tutup}`; return; }
+      const teks = `Halo kapten ${k.name} (${k.code}), saya kapten ${saya.name} (${saya.code}), peserta TEDNas 2027.`;
+      dlg.innerHTML = `<h3 id="k-judul">Chat kapten ${esc(k.name)}</h3><p class="bantu">${esc(k.code)} · nomor kapten yang didaftarkan. Pakai untuk urusan laga saja, misalnya koordinasi room.</p>
+        <div class="dialog-aksi"><button type="button" class="btn btn-garis-gelap btn-kecil" data-tutup>Tutup</button><a class="btn btn-wa btn-kecil" href="https://wa.me/${esc(k.whatsapp)}?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">Chat WhatsApp Kapten</a></div>
+        <p class="bantu" style="margin-top:10px">Masuk sebagai ${esc(saya.name)} (${esc(saya.code)}). <button type="button" class="tautan" data-keluar>Bukan timmu?</button></p>`;
+    } catch (e) {
+      if (e.masuk) return formMasuk(t, 'Masuk lagi pakai kode timmu.');
+      dlg.innerHTML = `<h3 id="k-judul">Chat kapten ${esc(t.nama)}</h3><p class="salah" role="alert">${esc(e.message)}</p>${tutup}`;
+    }
+  }
+  $('#isi').addEventListener('click', (ev) => { const b = ev.target.closest('.bg-nama'); if (b) tampilKontak({ kode: b.dataset.kode, nama: b.dataset.nama }); });
+  dlg.addEventListener('click', (ev) => {
+    if (ev.target === dlg || ev.target.closest('[data-tutup]')) dlg.close();
+    else if (ev.target.closest('[data-keluar]')) { localStorage.removeItem(KUNCI); saya = null; dlg.close(); }
+  });
 
   $('#tab').addEventListener('click', (ev) => { const b = ev.target.closest('[data-b]'); if (!b) return; bagian = b.dataset.b; pasangKontrol(); gambar(); });
   $('#babak').addEventListener('change', () => { babak = Number($('#babak').value); gambar(); });
