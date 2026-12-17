@@ -8,6 +8,10 @@
   const BAGIAN = ['A', 'B', 'C', 'D'];
   // Laga yang disiarkan langsung (hasil undian panitia, sama dengan PDF bagan).
   const LIVE = new Set(['M1-21', 'M1-100', 'M1-190', 'M1-194', 'M2-3', 'M2-44', 'M3-34', 'M3-63', 'M4-5', 'M4-16', 'M5-10', 'M5-16', 'M6-2', 'M6-3', 'M7-3', 'M7-4', 'M8-1', 'M8-2', 'TP-1']);
+  // Bagan dibagikan panitia Kamis 17 Des 2026 pukul 18.00 WIB; sebelum itu halaman hanya menampilkan jamnya.
+  // ?pratinjau=1 untuk panitia memeriksa tampilan sebelum jam itu.
+  const BUKA = Date.parse('2026-12-17T11:00:00Z');
+  const pratinjau = new URLSearchParams(location.search).has('pratinjau');
   let data = null, bagian = 'A', babak = null;
 
   const jam = (iso) => {
@@ -58,6 +62,15 @@
   }
 
   async function muat() {
+    const sisa = BUKA - Date.now();
+    if (sisa > 0 && !pratinjau) {
+      $('#isi').innerHTML = '<p class="kartu"><b>Bagan dibagikan hari ini, Kamis 17 Desember 2026 pukul 18.00 WIB.</b><br>Halaman ini terbuka sendiri pada jam itu. Siapkan kode timmu (TED-xxxxx) untuk mencari lawan.</p>';
+      $('#segar').textContent = '';
+      $('#tab').hidden = true; $('#babak').hidden = true; $('#cari').disabled = true;
+      setTimeout(muat, Math.min(sisa + 1500, 3600000));
+      return;
+    }
+    $('#cari').disabled = false;
     try {
       const r = await fetch(`${API}/tednas/lapor/bagan`);
       if (!r.ok) throw new Error();
