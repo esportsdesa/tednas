@@ -507,3 +507,20 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .lp-kiriman.tolak p { margin: 0 0 8px; }
 .lp-kiriman.tolak .btn { width: 100%; }
 .lp-kirim .bantu { margin-top: -4px; }
+
+/* ---------- Bagan (bagan.html) ---------- */
+.bg-tab { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.bg-tab button { font: 700 14px var(--isi); padding: 8px 14px; border: 1.5px solid var(--garis); background: #fff; color: var(--ungu-tua); border-radius: 3px; cursor: pointer; }
+.bg-tab button[aria-selected=true] { background: var(--ungu); border-color: var(--ungu); color: #fff; }
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.bg-laga { background: #fff; border: 1px solid var(--garis); border-radius: 3px; padding: 10px 12px; }
+.bg-laga > p { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--teks-2); }
+.bg-live { color: #fff; background: #d21f2b; padding: 0 6px; border-radius: 2px; }
+.bg-sisi { display: grid; grid-template-columns: 78px minmax(0, 1fr) 28px; align-items: baseline; gap: 8px; padding: 4px 0; border-top: 1px solid var(--kabut); font-size: 14.5px; }
+.bg-sisi small { font: 600 12px ui-monospace, Menlo, Consolas, monospace; color: var(--teks-2); }
+.bg-sisi b { font-weight: 600; overflow-wrap: anywhere; }
+.bg-sisi em { font-style: normal; font-weight: 800; text-align: right; }
+.bg-sisi.menang b, .bg-sisi.menang em { font-weight: 800; color: var(--hijau); }
+.bg-sisi.kalah { color: var(--teks-2); }
+.bg-sisi.kosong span { grid-column: 1 / -1; color: var(--teks-2); font-style: italic; font-size: 13.5px; }
+.lp-kode { font: 600 13px ui-monospace, Menlo, Consolas, monospace; color: var(--teks-2); }

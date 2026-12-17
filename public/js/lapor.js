@@ -80,7 +80,7 @@
   }
 
   function lagaHtml(m) {
-    const lawan = m.opponent ? `<b>${esc(m.opponent)}</b>` : `<span class="lp-hint">${esc(m.opponentHint || 'belum ada')}</span>`;
+    const lawan = m.opponent ? `<b>${esc(m.opponent)}</b>${m.opponentCode ? ` <small class="lp-kode">${esc(m.opponentCode)}</small>` : ''}` : `<span class="lp-hint">${esc(m.opponentHint || 'belum ada')}</span>`;
     const skor = m.score ? ` <span class="lp-skor">${m.score.mine}–${m.score.theirs}${m.walkover ? ' (WO)' : ''}</span>` : '';
     const sedang = m.submission && (m.submission.status === 'QUEUED' || m.submission.status === 'READING');
     const bisaKirim = (m.state === 'OPEN' || m.state === 'CLAIM_AGAINST') && !sedang;

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bagan | TEDNas 2027</title>
+<meta name="description" content="Bagan Turnamen Esports Desa Nasional 2027: lawan, kode tim, skor, dan jadwal tiap laga.">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="img/ikon-192.png">
+<link rel="apple-touch-icon" href="img/ikon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<div class="halaman-kepala"><div class="isi">
+  <h1>BAGAN</h1>
+  <p>513 tim dalam satu bagan, dibagi empat bagian. Juara tiap bagian masuk semifinal. Cari timmu dengan kode tim atau namanya. Kapten melapor hasil di <a href="lapor" style="color:#f7c843">Lapor Hasil</a>.</p>
+</div></div>
+<main class="halaman">
+  <div class="saring">
+    <input type="search" id="cari" placeholder="Cari kode tim (TED-00123) atau nama tim" aria-label="Cari tim">
+    <select id="babak" aria-label="Pilih babak"></select>
+  </div>
+  <div class="bg-tab" role="tablist" id="tab"></div>
+  <p class="st-segar" id="segar" aria-live="polite">Memuat...</p>
+  <div id="isi"></div>
+</main>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/bagan.js"></script>
+</body>
+</html>
