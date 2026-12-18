@@ -23,7 +23,14 @@
     const headers = { ...(opsi.headers || {}) };
     if (token) headers['x-tim-token'] = token;
     let r;
-    try { r = await fetch(API + path, { ...opsi, headers }); } catch (e) { throw new Error('Tidak tersambung ke server. Periksa internet lalu coba lagi.'); }
+    // Sekali coba ulang bila jaringan HP putus sesaat. Klaim/akui tidak diulang supaya tidak terkirim dobel.
+    const bolehUlang = !opsi.method || opsi.method === 'GET' || path.startsWith('/tednas/lapor/hasil');
+    for (let coba = 0; !r; coba++) {
+      try { r = await fetch(API + path, { ...opsi, headers }); } catch (e) {
+        if (coba >= 1 || !bolehUlang) throw new Error('Tidak tersambung ke server. Periksa internet lalu coba lagi.');
+        await new Promise((ok) => setTimeout(ok, 1500));
+      }
+    }
     const isi = await r.json().catch(() => ({}));
     if (r.status === 401) { keluar(); throw new Error(isi.message || 'Isi kode tim lagi.'); }
     if (r.status === 429) throw new Error('Terlalu sering mencoba. Tunggu beberapa menit.');
@@ -32,15 +39,38 @@
   }
 
   /* Screenshot diperkecil di HP sebelum dikirim: hemat kuota, nickname tetap terbaca. */
-  async function kecilkan(f) {
+  /* Server menolak kiriman di atas ±4 MB tanpa header CORS, sehingga peramban hanya melihat "tidak tersambung".
+     Karena itu gambar selalu dikecilkan sampai di bawah BATAS_KIRIM, dan yang tetap terlalu besar ditolak di sini dengan pesan jelas. */
+  const BATAS_KIRIM = 3 * 1024 * 1024, TARGET = 1.2 * 1024 * 1024;
+  const keBlob = (c, q) => new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
+  async function gambarKeCanvas(f) {
+    if (window.createImageBitmap) {
+      try { const g = await createImageBitmap(f); return { src: g, w: g.width, h: g.height, tutup: () => g.close && g.close() }; } catch (e) { /* coba lewat <img> */ }
+    }
+    const url = URL.createObjectURL(f);
     try {
-      const g = await createImageBitmap(f), s = Math.min(1, 1920 / Math.max(g.width, g.height));
-      const c = document.createElement('canvas'); c.width = Math.round(g.width * s); c.height = Math.round(g.height * s);
-      c.getContext('2d').drawImage(g, 0, 0, c.width, c.height); g.close();
-      const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
-      if (b && b.size < f.size) return b;
-    } catch (e) { /* format tak terbaca peramban: dikirim apa adanya */ }
-    return f;
+      const img = await new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = url; });
+      return { src: img, w: img.naturalWidth, h: img.naturalHeight, tutup: () => URL.revokeObjectURL(url) };
+    } catch (e) { URL.revokeObjectURL(url); return null; }
+  }
+  async function kecilkan(f) {
+    let hasil = f;
+    const g = await gambarKeCanvas(f);
+    if (g) {
+      try {
+        for (const [sisi, q] of [[1920, 0.85], [1600, 0.75], [1280, 0.65]]) {
+          const s = Math.min(1, sisi / Math.max(g.w, g.h));
+          const c = document.createElement('canvas'); c.width = Math.round(g.w * s); c.height = Math.round(g.h * s);
+          c.getContext('2d').drawImage(g.src, 0, 0, c.width, c.height);
+          const b = await keBlob(c, q);
+          if (b && b.size < hasil.size) hasil = b;
+          if (hasil.size <= TARGET) break;
+        }
+      } catch (e) { /* tetap pakai hasil terbaik yang ada */ }
+      g.tutup();
+    }
+    if (hasil.size > BATAS_KIRIM) throw new Error('Screenshot terlalu besar untuk dikirim. Ambil screenshot biasa dari HP (bukan foto layar), lalu pilih lagi.');
+    return hasil;
   }
 
   const NAMA_STATUS = { WAITING_OPPONENT: 'Menunggu lawan', SCHEDULED: 'Terjadwal', OPEN: 'Saatnya main', CLAIMED: 'Menunggu jawaban lawan', CLAIM_AGAINST: 'Perlu jawabanmu', IN_REVIEW: 'Diperiksa', WON: 'Menang', LOST: 'Kalah' };
