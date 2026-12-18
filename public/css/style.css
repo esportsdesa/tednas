@@ -491,6 +491,15 @@ li.ai-ok { color: var(--hijau); list-style: "✓  "; }
 .lp-room p { flex-basis: 100%; margin: 0; font-size: 13.5px; }
 .lp-kirim { display: grid; gap: 10px; margin-top: 14px; }
 .lp-kirim .btn { width: 100%; }
+.lp-kirim .pratinjau, .lp-banding .pratinjau { flex-wrap: wrap; }
+/* Banding ke wasit panitia (19 Des 2026): alasan + bukti chat/layar game. */
+.lp-banding { margin-top: 14px; border: 1.5px solid var(--ungu-terang); border-radius: 3px; background: #fff; }
+.lp-banding summary { cursor: pointer; padding: 12px 14px; font-weight: 800; color: var(--ungu); }
+.lp-banding[open] summary { border-bottom: 1px solid var(--kabut); }
+.lp-banding > :not(summary) { margin: 10px 14px; }
+.lp-banding label { display: block; font-weight: 700; }
+.lp-banding textarea { display: block; width: 100%; margin-top: 6px; font: inherit; font-weight: 500; padding: 10px; border: 1.5px solid #bdb8ae; border-radius: 3px; resize: vertical; }
+.lp-banding .btn { width: calc(100% - 28px); margin-bottom: 14px; }
 .lp-kiriman { margin: 12px 0 0; padding: 10px 12px; border-left: 4px solid; font-size: 14.5px; font-weight: 600; }
 .lp-kiriman.antre { border-color: var(--emas); background: rgba(247, 200, 67, .14); }
 .lp-kiriman.ok { border-color: var(--hijau); background: rgba(18, 113, 74, .08); color: var(--hijau); }

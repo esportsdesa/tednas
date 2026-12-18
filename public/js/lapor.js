@@ -85,16 +85,41 @@
     return `<p class="lp-kiriman tolak"><b>Ditolak:</b> ${esc(s.message || 'Screenshot tidak bisa dipakai.')}</p>`;
   }
 
+  // Batas jawab bisa besok pagi (panitia menahan keputusan otomatis saat gangguan), jadi tulis lengkap dengan harinya.
+  const batas = (iso) => jam(iso);
+
   function klaimHtml(m) {
     if (m.state === 'CLAIMED' && m.claim) {
-      return `<p class="lp-kiriman antre">${m.claim.kind === 'NO_SHOW' ? 'Laporan lawan tidak datang' : 'Klaim menang'} timmu menunggu jawaban lawan sampai <b>${jamSaja(m.claim.deadlineAt)} WIB</b>. Kalau lawan tidak menjawab, timmu menang.</p>`;
+      return `<p class="lp-kiriman antre">${m.claim.kind === 'NO_SHOW' ? 'Laporan lawan tidak datang' : 'Klaim menang'} timmu menunggu jawaban lawan sampai <b>${batas(m.claim.deadlineAt)}</b>. Kalau lawan tidak menjawab, timmu menang. Kalau lawan banding, wasit panitia yang memutuskan.</p>`;
     }
     if (m.state === 'CLAIM_AGAINST' && m.claim) {
-      return `<div class="lp-kiriman tolak"><p><b>${m.claim.kind === 'NO_SHOW' ? 'Lawan melaporkan timmu tidak datang.' : 'Lawan mengklaim menang.'}</b> Jawab sebelum <b>${jamSaja(m.claim.deadlineAt)} WIB</b>, kalau tidak, lawan yang menang.</p>
-        <p>Timmu yang menang? Kirim screenshot VICTORY di bawah: kalau lolos AI, timmu yang menang.</p>
-        <button type="button" class="btn btn-bahaya" data-akui>Benar, Kami Kalah</button></div>`;
+      // "Benar, Kami Kalah" sengaja tidak ada (19 Des 2026): nomor kapten didapat lawan lewat tombol chat di bagan,
+      // jadi lawan bisa menekannya atas nama timmu. Tim yang memang kalah cukup diam.
+      return `<div class="lp-kiriman tolak"><p><b>${m.claim.kind === 'NO_SHOW' ? 'Lawan melaporkan timmu tidak datang.' : 'Lawan mengklaim menang.'}</b> Jawab sebelum <b>${batas(m.claim.deadlineAt)}</b>, kalau tidak, lawan yang menang.</p>
+        <p>Timmu main dan menang? Kirim screenshot VICTORY di bawah. Laporannya tidak benar (misalnya kalian sudah janjian main jam lain)? Ajukan banding ke wasit dengan bukti chat atau layar game.</p></div>`;
+    }
+    if (m.state === 'IN_REVIEW') {
+      return '<p class="lp-kiriman antre">Laga ini sedang diperiksa wasit panitia. Keputusannya muncul di halaman ini.</p>';
     }
     return '';
+  }
+
+  /* Banding (19 Des 2026): diputus wasit manusia di MZone, bukan AI. Bukti = screenshot chat atau layar di dalam game. */
+  function bandingHtml(m) {
+    if (!m.canAppeal) return '';
+    return `<details class="lp-banding" data-laga="${m.id}"${m.state === 'CLAIM_AGAINST' ? ' open' : ''}>
+        <summary>Ajukan Banding ke Wasit</summary>
+        <p class="bantu">Yang memutuskan wasit panitia (orang), bukan AI. Ceritakan yang terjadi dan lampirkan bukti: screenshot chat dengan kapten lawan, atau layar di dalam game.${m.appealUntil ? ` Bisa diajukan sampai <b>${batas(m.appealUntil)}</b>.` : ''}</p>
+        <label>Alasan
+          <textarea data-alasan rows="4" maxlength="2000" placeholder="Contoh: kami sudah sepakat dengan kapten lawan main jam 19.30 (bukti chat terlampir), tapi lawan melaporkan kami tidak datang."></textarea>
+        </label>
+        <label class="jatuhan">Bukti, maksimal 5 gambar
+          <input type="file" accept="image/*" multiple data-bukti>
+          <small>Screenshot chat WhatsApp, atau layar di dalam game.</small>
+        </label>
+        <div class="pratinjau" data-pratinjau-bukti hidden></div>
+        <button type="button" class="btn btn-emas" data-banding>Kirim Banding</button>
+      </details>`;
   }
 
   function lagaHtml(m) {
@@ -110,19 +135,26 @@
           </label>
           <div class="pratinjau" data-pratinjau hidden></div>
           <button type="button" class="btn btn-emas" data-kirim disabled>Kirim ke AI Wasit</button>
-          ${m.canClaimWin ? '<button type="button" class="btn btn-garis-gelap" data-klaim="WIN">Tetap Klaim Menang</button><small class="bantu">AI menolak screenshot timmu. Klaim menang: lawan punya 30 menit untuk mengakui atau membantah dengan screenshot yang lolos AI. Kalau lawan diam, timmu menang.</small>' : ''}
+          ${m.canClaimWin ? '<button type="button" class="btn btn-garis-gelap" data-klaim="WIN">Tetap Klaim Menang</button><small class="bantu">AI menolak screenshot timmu. Klaim menang: lawan diberi waktu membantah dengan screenshot yang lolos AI atau banding ke wasit. Kalau lawan diam, timmu menang.</small>' : ''}
         </div>` : '';
     // Tanpa room (H217): kedua tim bisa melaporkan lawan tidak datang lewat 15 menit dari jadwal.
     const wo = m.state === 'OPEN' && !sedang
       ? (m.canClaimNoShow
-        ? `<div class="lp-kirim" data-laga="${m.id}"><button type="button" class="btn btn-garis-gelap" data-klaim="NO_SHOW">Lawan Tidak Datang</button><small class="bantu">Lawan punya 15 menit untuk membantah. Kalau tidak, timmu menang WO.</small></div>`
+        ? `<div class="lp-kirim" data-laga="${m.id}">
+            <label class="jatuhan">Bukti (boleh dikosongkan)
+              <input type="file" accept="image/*" multiple data-bukti>
+              <small>Screenshot chat dengan kapten lawan, atau layar room yang kosong.</small>
+            </label>
+            <div class="pratinjau" data-pratinjau-bukti hidden></div>
+            <button type="button" class="btn btn-garis-gelap" data-klaim="NO_SHOW">Lawan Tidak Datang</button>
+            <small class="bantu">Kalian janjian main di jam lain? Tidak apa-apa, main dulu lalu kirim screenshot VICTORY. Laporan ini memberi lawan waktu membantah atau banding; kalau ada banding, wasit panitia yang memutuskan.</small></div>`
         : m.noShowAt ? `<p class="bantu">Lawan tidak datang sampai ${jamSaja(m.noShowAt)} WIB? Tombol <b>Lawan Tidak Datang</b> muncul di sini.</p>` : '')
       : '';
     return `<article class="kartu lp-laga ${m.state === 'OPEN' || m.state === 'CLAIM_AGAINST' ? 'aktif' : ''}" data-laga="${m.id}">
       <p class="lp-babak">${esc(m.round)} · laga ${esc(m.key)}${m.bestOf > 1 ? ` · Bo${m.bestOf}` : ''}<span class="lencana ${KELAS[m.state] || ''}">${NAMA_STATUS[m.state] || ''}</span></p>
       <p class="lp-lawan">Lawan: ${lawan}${skor}</p>
       ${m.scheduledAt && m.state !== 'WON' && m.state !== 'LOST' ? `<p class="lp-jam">${jam(m.scheduledAt)}</p>` : ''}
-      ${klaimHtml(m)}${kirimanHtml(m.submission)}${kirim}${wo}
+      ${klaimHtml(m)}${kirimanHtml(m.submission)}${kirim}${wo}${bandingHtml(m)}
       <p class="salah" data-salah role="alert" hidden></p>
     </article>`;
   }
@@ -148,8 +180,9 @@
   async function segarkan() {
     if (!token || sibuk || document.hidden) return jadwalkan();
     // Jangan menimpa formulir yang sedang diisi.
-    if (document.activeElement && document.activeElement.closest('.lp-kirim')) return jadwalkan();
-    if (U.$$('[data-pilih]').some((i) => i.files && i.files.length)) return jadwalkan();
+    if (document.activeElement && document.activeElement.closest('.lp-kirim, .lp-banding')) return jadwalkan();
+    if (U.$$('[data-pilih], [data-bukti]').some((i) => i.files && i.files.length)) return jadwalkan();
+    if (U.$$('[data-alasan]').some((t) => t.value.trim())) return jadwalkan();
     try { tim = await api('/tednas/lapor'); gambar(); } catch (e) { if (token) $('#segar').textContent = e.message; }
     jadwalkan();
   }
@@ -175,9 +208,34 @@
 
   const salahDi = (el, pesan) => { const s = el.closest('article.lp-laga').querySelector('[data-salah]'); s.textContent = pesan || ''; s.hidden = !pesan; };
   const dipilih = new WeakMap();
+  const MAKS_BUKTI = 5;
+
+  /* Bukti diunggah satu per satu (diperkecil dulu), lalu kuncinya dikirim bersama klaim atau banding. */
+  async function unggahBukti(laga, blok) {
+    const i = blok.querySelector('[data-bukti]');
+    const berkas = i && i.files ? [...i.files] : [];
+    if (berkas.length > MAKS_BUKTI) throw new Error(`Maksimal ${MAKS_BUKTI} gambar bukti.`);
+    const kunci = [];
+    for (const f of berkas) {
+      const g = await kecilkan(f);
+      const r = await api(`/tednas/lapor/bukti?laga=${encodeURIComponent(laga)}`, { method: 'POST', headers: { 'content-type': g.type || 'image/jpeg' }, body: g });
+      kunci.push(r.key);
+    }
+    return kunci;
+  }
 
   $('#laga').addEventListener('change', (ev) => {
     const i = ev.target;
+    if (i.matches('[data-bukti]')) {
+      salahDi(i, '');
+      const berkas = [...(i.files || [])];
+      const p = i.closest('[data-laga]').querySelector('[data-pratinjau-bukti]');
+      if (berkas.some((f) => !/^image\//.test(f.type))) { salahDi(i, 'Bukti harus berupa gambar (JPG atau PNG).'); i.value = ''; p.hidden = true; return; }
+      if (berkas.length > MAKS_BUKTI) { salahDi(i, `Maksimal ${MAKS_BUKTI} gambar bukti.`); i.value = ''; p.hidden = true; return; }
+      p.hidden = !berkas.length;
+      p.innerHTML = berkas.map((f) => `<img alt="" src="${URL.createObjectURL(f)}">`).join('');
+      return;
+    }
     if (!i.matches('[data-pilih]')) return;
     const f = i.files && i.files[0];
     salahDi(i, '');
@@ -192,7 +250,7 @@
   });
 
   $('#laga').addEventListener('click', async (ev) => {
-    const t = ev.target.closest('[data-kirim], [data-klaim], [data-akui]');
+    const t = ev.target.closest('[data-kirim], [data-klaim], [data-banding]');
     if (!t) return;
     const blok = t.closest('[data-laga]'), laga = blok.dataset.laga;
     const json = (path, body) => api(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ matchId: laga, ...body }) });
@@ -205,11 +263,17 @@
         tim = await api(`/tednas/lapor/hasil?laga=${encodeURIComponent(laga)}`, { method: 'POST', headers: { 'content-type': f.type || 'image/jpeg' }, body: f });
       } else if (t.matches('[data-klaim]')) {
         const wo = t.dataset.klaim === 'NO_SHOW';
-        if (!confirm(wo ? 'Laporkan lawan tidak datang? Lawan punya 15 menit untuk membantah.' : 'Kirim klaim menang? Lawan punya 30 menit untuk mengakui atau membantah dengan screenshot yang lolos AI.')) return;
-        tim = await json('/tednas/lapor/klaim', { kind: t.dataset.klaim });
+        if (!confirm(wo ? 'Laporkan lawan tidak datang? Lawan diberi waktu membantah atau banding ke wasit.' : 'Kirim klaim menang? Lawan diberi waktu membantah dengan screenshot yang lolos AI atau banding ke wasit.')) return;
+        t.textContent = 'Mengirim...';
+        const bukti = wo ? await unggahBukti(laga, blok) : [];
+        tim = await json('/tednas/lapor/klaim', { kind: t.dataset.klaim, evidenceKeys: bukti });
       } else {
-        if (!confirm('Akui timmu kalah di laga ini? Hasilnya langsung berlaku.')) return;
-        tim = await json('/tednas/lapor/akui', {});
+        const alasan = (blok.querySelector('[data-alasan]').value || '').trim();
+        if (alasan.length < 20) throw new Error('Ceritakan alasan banding minimal 20 huruf, supaya wasit bisa menilai.');
+        if (!confirm('Kirim banding ke wasit panitia? Laga ini diperiksa wasit dan keputusannya muncul di halaman ini.')) return;
+        t.textContent = 'Mengirim...';
+        const bukti = await unggahBukti(laga, blok);
+        tim = await json('/tednas/lapor/banding', { reason: alasan, evidenceKeys: bukti });
       }
       gambar();
     } catch (e) {
