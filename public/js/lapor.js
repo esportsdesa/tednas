@@ -43,33 +43,60 @@
      Karena itu gambar selalu dikecilkan sampai di bawah BATAS_KIRIM, dan yang tetap terlalu besar ditolak di sini dengan pesan jelas. */
   const BATAS_KIRIM = 3 * 1024 * 1024, TARGET = 1.2 * 1024 * 1024;
   const keBlob = (c, q) => new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
-  async function gambarKeCanvas(f) {
-    if (window.createImageBitmap) {
-      try { const g = await createImageBitmap(f); return { src: g, w: g.width, h: g.height, tutup: () => g.close && g.close() }; } catch (e) { /* coba lewat <img> */ }
+  async function gambarKeCanvas(f, cara) {
+    if (cara === 'bitmap') {
+      if (!window.createImageBitmap) return null;
+      try { const g = await createImageBitmap(f); return { src: g, w: g.width, h: g.height, tutup: () => g.close && g.close() }; } catch (e) { return null; }
     }
     const url = URL.createObjectURL(f);
     try {
       const img = await new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = url; });
+      if (img.decode) await img.decode().catch(() => {});
       return { src: img, w: img.naturalWidth, h: img.naturalHeight, tutup: () => URL.revokeObjectURL(url) };
     } catch (e) { URL.revokeObjectURL(url); return null; }
   }
+  /* Sebagian HP/peramban gagal menggambar ke kanvas tanpa galat: kanvas tetap kosong lalu terkirim sebagai JPEG hitam polos
+     (19 Des 2026: 26 kiriman; AI menolak dengan alasan menyesatkan, wasit melihat bukti hitam). Kanvas diperiksa lewat contoh
+     24×24 titik; screenshot asli tidak pernah satu warna. Tidak bisa diperiksa = dianggap gagal. */
+  function kanvasKosong(c) {
+    try {
+      const k = document.createElement('canvas'); k.width = 24; k.height = 24;
+      const x = k.getContext('2d'); x.drawImage(c, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data;
+      let min = 255, max = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 250) return true; // ada bagian yang tidak tergambar
+        for (let j = 0; j < 3; j++) { if (d[i + j] < min) min = d[i + j]; if (d[i + j] > max) max = d[i + j]; }
+      }
+      return max - min <= 12;
+    } catch (e) { return true; }
+  }
   async function kecilkan(f) {
-    let hasil = f;
-    const g = await gambarKeCanvas(f);
-    if (g) {
+    let hasil = f, kanvasGagal = false;
+    // Lewat createImageBitmap dulu; kanvasnya kosong → coba lewat <img>; tetap kosong → kirim berkas aslinya.
+    for (const cara of ['bitmap', 'img']) {
+      const g = await gambarKeCanvas(f, cara);
+      if (!g) continue;
+      kanvasGagal = false;
       try {
         for (const [sisi, q] of [[1920, 0.85], [1600, 0.75], [1280, 0.65]]) {
           const s = Math.min(1, sisi / Math.max(g.w, g.h));
           const c = document.createElement('canvas'); c.width = Math.round(g.w * s); c.height = Math.round(g.h * s);
           c.getContext('2d').drawImage(g.src, 0, 0, c.width, c.height);
+          if (kanvasKosong(c)) { kanvasGagal = true; break; }
           const b = await keBlob(c, q);
           if (b && b.size < hasil.size) hasil = b;
           if (hasil.size <= TARGET) break;
         }
-      } catch (e) { /* tetap pakai hasil terbaik yang ada */ }
+      } catch (e) { kanvasGagal = hasil === f; /* tetap pakai hasil terbaik yang ada */ }
       g.tutup();
+      if (!kanvasGagal) break;
     }
-    if (hasil.size > BATAS_KIRIM) throw new Error('Screenshot terlalu besar untuk dikirim. Ambil screenshot biasa dari HP (bukan foto layar), lalu pilih lagi.');
+    if (hasil.size > BATAS_KIRIM) {
+      throw new Error(kanvasGagal
+        ? 'HP ini gagal memperkecil screenshot. Muat ulang halaman lalu pilih lagi; kalau tetap gagal, buka halaman ini di Chrome.'
+        : 'Screenshot terlalu besar untuk dikirim. Ambil screenshot biasa dari HP (bukan foto layar), lalu pilih lagi.');
+    }
     return hasil;
   }
 
