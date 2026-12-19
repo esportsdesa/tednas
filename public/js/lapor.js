@@ -137,7 +137,7 @@
           <button type="button" class="btn btn-emas" data-kirim disabled>Kirim ke AI Wasit</button>
           ${m.canClaimWin ? '<button type="button" class="btn btn-garis-gelap" data-klaim="WIN">Tetap Klaim Menang</button><small class="bantu">AI menolak screenshot timmu. Klaim menang: lawan diberi waktu membantah dengan screenshot yang lolos AI atau banding ke wasit. Kalau lawan diam, timmu menang.</small>' : ''}
         </div>` : '';
-    // Tanpa room (H217): kedua tim bisa melaporkan lawan tidak datang lewat 15 menit dari jadwal.
+    // Tanpa room (H217): kedua tim bisa melaporkan lawan tidak datang sesudah toleransi panitia (30 menit sejak 19 Des 2026).
     const wo = m.state === 'OPEN' && !sedang
       ? (m.canClaimNoShow
         ? `<div class="lp-kirim" data-laga="${m.id}">
